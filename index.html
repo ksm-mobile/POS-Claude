@@ -302,14 +302,29 @@
                 <!-- Profit is Admin Only -->
                 <div class="col-6 col-md-3 admin-only">
                     <div class="card bg-success text-white p-3 h-100">
-                        <h5>Today's Profit</h5>
+                        <h5>Today's Net Profit</h5>
                         <h3 id="today-profit">0</h3>
+                        <small>Sales + repairs − expenses</small>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
                     <div class="card bg-info text-white p-3 h-100">
                         <h5>Items Sold</h5>
                         <h3 id="items-sold">0</h3>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3 admin-only">
+                    <div class="card bg-info text-white p-3 h-100">
+                        <h5>Repair Income</h5>
+                        <h3 id="today-repair-income">0</h3>
+                        <small>Completed today</small>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3 admin-only">
+                    <div class="card bg-warning text-dark p-3 h-100">
+                        <h5>Expenses</h5>
+                        <h3 id="today-expenses">0</h3>
+                        <small>Recorded today</small>
                     </div>
                 </div>
                 <div class="col-6 col-md-3">
@@ -1319,6 +1334,8 @@
         if (!data) return;
         document.getElementById('today-sales').textContent = formatNumber(data.todaySales);
         document.getElementById('today-profit').textContent = formatNumber(data.todayProfit);
+        document.getElementById('today-repair-income').textContent = formatNumber(data.todayRepairIncome || 0);
+        document.getElementById('today-expenses').textContent = formatNumber(data.todayExpenses || 0);
         document.getElementById('items-sold').textContent = data.itemsSold;
         document.getElementById('low-stock').textContent = data.lowStockCount;
         const recentSalesBody = document.getElementById('recent-sales-table-body');
@@ -2059,7 +2076,7 @@
             if (reportType === 'daily') key = date.toISOString().split('T')[0];
             else if (reportType === 'monthly') key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
             else if (reportType === 'yearly') key = date.getFullYear().toString();
-            if (!reports[key]) reports[key] = { date: key, totalSales: 0, totalProfit: 0, itemsSold: 0, totalPurchases: 0, totalExpenses: 0 };
+            if (!reports[key]) reports[key] = { date: key, totalSales: 0, totalProfit: 0, itemsSold: 0, totalPurchases: 0, totalExpenses: 0, repairIncome: 0 };
             
             reports[key].totalSales += p.totalSales || 0;
             reports[key].totalProfit += p.profit || 0;
@@ -2072,10 +2089,21 @@
             if (reportType === 'daily') key = date.toISOString().split('T')[0];
             else if (reportType === 'monthly') key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
             else if (reportType === 'yearly') key = date.getFullYear().toString();
-            if (!reports[key]) reports[key] = { date: key, totalSales: 0, totalProfit: 0, itemsSold: 0, totalPurchases: 0, totalExpenses: 0 };
+            if (!reports[key]) reports[key] = { date: key, totalSales: 0, totalProfit: 0, itemsSold: 0, totalPurchases: 0, totalExpenses: 0, repairIncome: 0 };
             reports[key].totalPurchases += purchase.totalPurchase || 0;
         });
         
+        allRepairJobs.filter(job => job.status === 'Completed').forEach(job => {
+            const completedDate = job.completedAt || job.updatedAt || job.createdAt;
+            if (!completedDate) return;
+            const date = new Date(completedDate);
+            let key;
+            if (reportType === 'daily') key = date.toISOString().split('T')[0];
+            else if (reportType === 'monthly') key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+            else key = date.getFullYear().toString();
+            if (!reports[key]) reports[key] = { date: key, totalSales: 0, totalProfit: 0, itemsSold: 0, totalPurchases: 0, totalExpenses: 0, repairIncome: 0 };
+            reports[key].repairIncome += Number(job.total) || 0;
+        });
         allExpenses.forEach(expense => {
             if (!expense.date) return;
             const date = new Date(expense.date);
@@ -2083,22 +2111,23 @@
             if (reportType === 'daily') key = date.toISOString().split('T')[0];
             else if (reportType === 'monthly') key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
             else key = date.getFullYear().toString();
-            if (!reports[key]) reports[key] = { date: key, totalSales: 0, totalProfit: 0, itemsSold: 0, totalPurchases: 0, totalExpenses: 0 };
+            if (!reports[key]) reports[key] = { date: key, totalSales: 0, totalProfit: 0, itemsSold: 0, totalPurchases: 0, totalExpenses: 0, repairIncome: 0 };
             reports[key].totalExpenses += Number(expense.amount) || 0;
         });
         const data = Object.values(reports).sort((a, b) => new Date(b.date) - new Date(a.date));
-        document.getElementById('report-table-head').innerHTML = `<tr><th>Date</th><th>Items Sold</th><th>Total Sales</th><th class="admin-only">Total Purchases</th><th class="admin-only">Sales Profit</th><th class="admin-only">Expenses</th><th class="admin-only">Net Profit</th></tr>`;
+        document.getElementById('report-table-head').innerHTML = `<tr><th>Date</th><th>Items Sold</th><th>Total Sales</th><th class="admin-only">Total Purchases</th><th class="admin-only">Sales Profit</th><th class="admin-only">Repair Income</th><th class="admin-only">Expenses</th><th class="admin-only">Net Profit</th></tr>`;
         const tableBody = document.getElementById('report-table');
         
-        tableBody.innerHTML = data.length === 0 ? '<tr><td colspan="7" class="text-center py-4">No data for this report.</td></tr>' 
+        tableBody.innerHTML = data.length === 0 ? '<tr><td colspan="8" class="text-center py-4">No data for this report.</td></tr>' 
             : data.map(row => `<tr>
                 <td>${row.date}</td>
                 <td>${row.itemsSold}</td>
                 <td>${formatNumber(row.totalSales)}</td>
                 <td class="admin-only">${formatNumber(row.totalPurchases)}</td>
                 <td class="text-success fw-bold admin-only">${formatNumber(row.totalProfit)}</td>
+                <td class="text-primary fw-bold admin-only">${formatNumber(row.repairIncome || 0)}</td>
                 <td class="text-danger fw-bold admin-only">${formatNumber(row.totalExpenses)}</td>
-                <td class="fw-bold admin-only ${row.totalProfit - row.totalExpenses < 0 ? 'text-danger' : 'text-success'}">${formatNumber(row.totalProfit - row.totalExpenses)}</td>
+                <td class="fw-bold admin-only ${row.totalProfit + (row.repairIncome || 0) - row.totalExpenses < 0 ? 'text-danger' : 'text-success'}">${formatNumber(row.totalProfit + (row.repairIncome || 0) - row.totalExpenses)}</td>
               </tr>`).join('');
         hideLoading();
     }
