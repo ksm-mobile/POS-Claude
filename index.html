@@ -244,6 +244,12 @@
             <li class="nav-item" data-tab="purchases">
                 <ion-icon name="arrow-down-circle-outline"></ion-icon><span class="title">Stock Mgmt</span>
             </li>
+            <li class="nav-item" data-tab="repairs">
+                <ion-icon name="construct-outline"></ion-icon><span class="title">Repair Jobs</span>
+            </li>
+            <li class="nav-item admin-only" data-tab="expenses">
+                <ion-icon name="wallet-outline"></ion-icon><span class="title">Expenses</span>
+            </li>
             <li class="nav-item" data-tab="sales">
                 <ion-icon name="receipt-outline"></ion-icon><span class="title">Sales History</span>
             </li>
@@ -485,6 +491,22 @@
                     </div>
                 </div>
             </div>
+        </div>
+        <!-- Repair Jobs View -->
+        <div id="repairs-view" class="view">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div><h2 class="mb-1">Repair Jobs</h2><p class="text-muted mb-0">Track devices from check-in to collection.</p></div>
+                <button class="btn btn-primary" onclick="showRepairJobModal()"><ion-icon name="add-circle-outline"></ion-icon> New Repair</button>
+            </div>
+            <div class="card shadow-sm">
+                <div class="card-header bg-white p-3"><div class="input-group"><span class="input-group-text"><ion-icon name="search-outline"></ion-icon></span><input id="repair-search" class="form-control" placeholder="Search ticket, customer, phone, device, or IMEI" oninput="loadRepairJobs()"></div></div>
+                <div class="card-body p-0 table-responsive scrollable-table-container"><table class="table table-hover mb-0"><thead class="table-light"><tr><th>Ticket ID</th><th>Customer</th><th>Phone</th><th>Device / Issue</th><th>IMEI / SN</th><th>Status</th><th>Fee</th><th>Total</th><th>Created</th><th>Remark</th></tr></thead><tbody id="repair-jobs-table"></tbody></table></div>
+            </div>
+        </div>
+        <!-- Expenses View -->
+        <div id="expenses-view" class="view">
+            <div class="d-flex justify-content-between align-items-center mb-4"><div><h2 class="mb-1">Expenses</h2><p class="text-muted mb-0">Record business spending and operating costs.</p></div><button class="btn btn-primary" onclick="showExpenseModal()"><ion-icon name="add-circle-outline"></ion-icon> Add Expense</button></div>
+            <div class="card shadow-sm"><div class="card-body p-0 table-responsive scrollable-table-container"><table class="table table-hover mb-0"><thead class="table-light"><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Recorded By</th><th>Remark</th></tr></thead><tbody id="expenses-table"></tbody></table></div></div>
         </div>
         <!-- 5. Sales History View -->
         <div id="sales-view" class="view">
@@ -774,6 +796,10 @@
             </div>
         </div>
     </div>
+    <!-- Repair Job Modal -->
+    <div class="modal fade" id="repair-job-modal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">New Repair Job</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><form id="repair-job-form"><div class="row g-3"><div class="col-md-6"><label class="form-label">Customer Name *</label><input id="repair-customer-name" class="form-control" required></div><div class="col-md-6"><label class="form-label">Phone *</label><input id="repair-phone" class="form-control" inputmode="tel" required></div><div class="col-md-6"><label class="form-label">Device *</label><input id="repair-device" class="form-control" placeholder="e.g. iPhone 13" required></div><div class="col-md-6"><label class="form-label">IMEI / Serial Number</label><input id="repair-imei" class="form-control"></div><div class="col-12"><label class="form-label">Issue *</label><textarea id="repair-issue" class="form-control" rows="2" required></textarea></div><div class="col-12"><label class="form-label">Initial Condition</label><textarea id="repair-condition" class="form-control" rows="2" placeholder="Scratches, screen condition, included accessories..."></textarea></div><div class="col-md-4"><label class="form-label">Status</label><select id="repair-status" class="form-select"><option>Received</option><option>Diagnosing</option><option>Waiting Parts</option><option>In Repair</option><option>Ready for Pickup</option><option>Completed</option><option>Cancelled</option></select></div><div class="col-md-4"><label class="form-label">Fee / Deposit</label><input id="repair-fee" class="form-control" type="number" min="0" step="0.01" value="0"></div><div class="col-md-4"><label class="form-label">Total</label><input id="repair-total" class="form-control" type="number" min="0" step="0.01" value="0"></div><div class="col-12"><label class="form-label">Remark</label><textarea id="repair-remark" class="form-control" rows="2"></textarea></div></div></form></div><div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" onclick="saveRepairJob()">Create Ticket</button></div></div></div></div>
+    <!-- Expense Modal -->
+    <div class="modal fade" id="expense-modal" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">Add Expense</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><form id="expense-form"><div class="row g-3"><div class="col-md-6"><label class="form-label">Date *</label><input id="expense-date" type="date" class="form-control" required></div><div class="col-md-6"><label class="form-label">Amount *</label><input id="expense-amount" type="number" min="0.01" step="0.01" class="form-control" required></div><div class="col-12"><label class="form-label">Category *</label><select id="expense-category" class="form-select" required><option value="">Select category</option><option>Rent</option><option>Utilities</option><option>Transport</option><option>Supplies</option><option>Salary</option><option>Marketing</option><option>Other</option></select></div><div class="col-12"><label class="form-label">Description</label><input id="expense-description" class="form-control" placeholder="What was this expense for?"></div><div class="col-12"><label class="form-label">Remark</label><textarea id="expense-remark" class="form-control" rows="2"></textarea></div></div></form></div><div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" onclick="saveExpense()">Save Expense</button></div></div></div></div>
     <!-- Payment Modal -->
     <div class="modal fade" id="payment-modal" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered">
@@ -932,7 +958,8 @@
 
     // Global state variables
     let allProducts = [], allCategories = [], allNotes = [], allSalesHistory = [], allPaymentsHistory = [], allPurchaseHistory = [], allLostStockHistory = [];
-    let allLogins = []; 
+    let allLogins = [];
+    let allRepairJobs = [], allExpenses = []; 
     let cart = [];
     let currentInvoiceNumber = '';
     let confirmCallback = null;
@@ -949,7 +976,7 @@
     let isProcessingScan = false; // ADD THIS: Prevents double-scanning
 
     // Bootstrap Modal instances
-    let confirmModal, addProductModal, addPurchaseModal, paymentModal, addNoteModal, scannerModal, cameraModal, lostStockModal;
+    let confirmModal, addProductModal, addPurchaseModal, paymentModal, addNoteModal, scannerModal, cameraModal, lostStockModal, repairJobModal, expenseModal;
     
     // --- INITIALIZATION ---
     document.addEventListener('DOMContentLoaded', () => {
@@ -962,6 +989,8 @@
         scannerModal = new bootstrap.Modal(document.getElementById('scanner-modal'));
         cameraModal = new bootstrap.Modal(document.getElementById('camera-modal'));
         lostStockModal = new bootstrap.Modal(document.getElementById('lost-stock-modal'));
+        repairJobModal = new bootstrap.Modal(document.getElementById('repair-job-modal'));
+        expenseModal = new bootstrap.Modal(document.getElementById('expense-modal'));
         
         loadSavedTheme(); 
         
@@ -1091,6 +1120,8 @@
         allPaymentsHistory = data.paymentsHistory || [];
         allPurchaseHistory = data.purchaseHistory || [];
         allLostStockHistory = data.lostStockHistory || [];
+        allRepairJobs = data.repairJobs || [];
+        allExpenses = data.expenses || [];
         currentInvoiceNumber = data.invoiceNumber || 'INV-1001';
         
         if (currentUserRole) {
@@ -1239,6 +1270,10 @@
                 loadPurchaseHistoryTable(1); 
                 loadLostStockTable(1);
                 break;
+            case 'repairs': loadRepairJobs(); break;
+            case 'expenses': loadExpenses(); break;
+            case 'repairs': loadRepairJobs(); break;
+            case 'expenses': loadExpenses(); break;
             case 'sales': loadSalesTable(1); break;
             case 'payments': loadPaymentsTable(1); break;
             case 'reports': generateReport(); break;
@@ -1426,6 +1461,28 @@
             }
         }
     }
+
+    function repairStatusBadge(status) {
+        const colors = { 'Received':'secondary', 'Diagnosing':'info', 'Waiting Parts':'warning', 'In Repair':'primary', 'Ready for Pickup':'success', 'Completed':'success', 'Cancelled':'dark' };
+        return `<span class="badge bg-${colors[status] || 'secondary'}">${status}</span>`;
+    }
+
+    function loadRepairJobs() {
+        const term = (document.getElementById('repair-search')?.value || '').toLowerCase();
+        const jobs = allRepairJobs.filter(job => [job.ticketId, job.customerName, job.phone, job.device, job.issue, job.imeiSn].some(value => String(value || '').toLowerCase().includes(term)));
+        const table = document.getElementById('repair-jobs-table');
+        table.innerHTML = jobs.length ? jobs.map(job => `<tr><td class="fw-bold text-primary">${job.ticketId}</td><td>${job.customerName}</td><td>${job.phone}</td><td><strong>${job.device}</strong><br><small class="text-muted">${job.issue}</small></td><td>${job.imeiSn || '—'}</td><td><select class="form-select form-select-sm" onchange="updateRepairStatus('${job.ticketId}', this.value)"><option ${job.status==='Received'?'selected':''}>Received</option><option ${job.status==='Diagnosing'?'selected':''}>Diagnosing</option><option ${job.status==='Waiting Parts'?'selected':''}>Waiting Parts</option><option ${job.status==='In Repair'?'selected':''}>In Repair</option><option ${job.status==='Ready for Pickup'?'selected':''}>Ready for Pickup</option><option ${job.status==='Completed'?'selected':''}>Completed</option><option ${job.status==='Cancelled'?'selected':''}>Cancelled</option></select></td><td>${formatNumber(job.fee)}</td><td class="fw-bold">${formatNumber(job.total)}</td><td>${new Date(job.createdAt).toLocaleString()}</td><td>${job.remark || '—'}</td></tr>`).join('') : '<tr><td colspan="10" class="text-center py-4 text-muted">No repair jobs found.</td></tr>';
+    }
+    function showRepairJobModal() { document.getElementById('repair-job-form').reset(); document.getElementById('repair-fee').value = 0; document.getElementById('repair-total').value = 0; repairJobModal.show(); }
+    function saveRepairJob() {
+        const job = { customerName: document.getElementById('repair-customer-name').value.trim(), phone: document.getElementById('repair-phone').value.trim(), device: document.getElementById('repair-device').value.trim(), issue: document.getElementById('repair-issue').value.trim(), imeiSn: document.getElementById('repair-imei').value.trim(), initialCondition: document.getElementById('repair-condition').value.trim(), status: document.getElementById('repair-status').value, fee: parseFloat(document.getElementById('repair-fee').value) || 0, total: parseFloat(document.getElementById('repair-total').value) || 0, remark: document.getElementById('repair-remark').value.trim(), createdBy: currentUsername || 'Unknown' };
+        if (!job.customerName || !job.phone || !job.device || !job.issue) return showToast('Please complete the required repair fields.', 'error');
+        showLoading(); apiCall('saveRepairJob', job).then(result => { allRepairJobs = result.repairJobs || []; loadRepairJobs(); repairJobModal.hide(); showToast(result.status); hideLoading(); }).catch(err => { showToast('Could not save repair: ' + err.message, 'error'); hideLoading(); });
+    }
+    function updateRepairStatus(ticketId, status) { showLoading(); apiCall('updateRepairStatus', { ticketId, status }).then(result => { allRepairJobs = result.repairJobs || []; loadRepairJobs(); showToast(result.status); hideLoading(); }).catch(err => { showToast('Could not update repair: ' + err.message, 'error'); hideLoading(); }); }
+    function loadExpenses() { const table = document.getElementById('expenses-table'); table.innerHTML = allExpenses.length ? allExpenses.map(e => `<tr><td>${new Date(e.date).toLocaleDateString()}</td><td><span class="badge bg-secondary">${e.category}</span></td><td>${e.description || '—'}</td><td class="fw-bold text-danger">${formatNumber(e.amount)}</td><td>${e.recordedBy || 'Unknown'}</td><td>${e.remark || '—'}</td></tr>`).join('') : '<tr><td colspan="6" class="text-center py-4 text-muted">No expenses recorded.</td></tr>'; }
+    function showExpenseModal() { if (currentUserRole !== 'admin') return; document.getElementById('expense-form').reset(); document.getElementById('expense-date').value = new Date().toISOString().split('T')[0]; expenseModal.show(); }
+    function saveExpense() { const expense = { date: document.getElementById('expense-date').value, category: document.getElementById('expense-category').value, description: document.getElementById('expense-description').value.trim(), amount: parseFloat(document.getElementById('expense-amount').value), remark: document.getElementById('expense-remark').value.trim(), recordedBy: currentUsername || 'Unknown' }; if (!expense.category || !(expense.amount > 0)) return showToast('Enter a category and valid expense amount.', 'error'); showLoading(); apiCall('saveExpense', expense).then(result => { allExpenses = result.expenses || []; loadExpenses(); expenseModal.hide(); showToast(result.status); hideLoading(); }).catch(err => { showToast('Could not save expense: ' + err.message, 'error'); hideLoading(); }); }
 
     function loadSalesTable(page = 1) {
         const dateFilter = document.getElementById('sales-date-filter').value;
@@ -2002,7 +2059,7 @@
             if (reportType === 'daily') key = date.toISOString().split('T')[0];
             else if (reportType === 'monthly') key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
             else if (reportType === 'yearly') key = date.getFullYear().toString();
-            if (!reports[key]) reports[key] = { date: key, totalSales: 0, totalProfit: 0, itemsSold: 0, totalPurchases: 0 };
+            if (!reports[key]) reports[key] = { date: key, totalSales: 0, totalProfit: 0, itemsSold: 0, totalPurchases: 0, totalExpenses: 0 };
             
             reports[key].totalSales += p.totalSales || 0;
             reports[key].totalProfit += p.profit || 0;
@@ -2015,21 +2072,33 @@
             if (reportType === 'daily') key = date.toISOString().split('T')[0];
             else if (reportType === 'monthly') key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
             else if (reportType === 'yearly') key = date.getFullYear().toString();
-            if (!reports[key]) reports[key] = { date: key, totalSales: 0, totalProfit: 0, itemsSold: 0, totalPurchases: 0 };
+            if (!reports[key]) reports[key] = { date: key, totalSales: 0, totalProfit: 0, itemsSold: 0, totalPurchases: 0, totalExpenses: 0 };
             reports[key].totalPurchases += purchase.totalPurchase || 0;
         });
         
+        allExpenses.forEach(expense => {
+            if (!expense.date) return;
+            const date = new Date(expense.date);
+            let key;
+            if (reportType === 'daily') key = date.toISOString().split('T')[0];
+            else if (reportType === 'monthly') key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+            else key = date.getFullYear().toString();
+            if (!reports[key]) reports[key] = { date: key, totalSales: 0, totalProfit: 0, itemsSold: 0, totalPurchases: 0, totalExpenses: 0 };
+            reports[key].totalExpenses += Number(expense.amount) || 0;
+        });
         const data = Object.values(reports).sort((a, b) => new Date(b.date) - new Date(a.date));
-        document.getElementById('report-table-head').innerHTML = `<tr><th>Date</th><th>Items Sold</th><th>Total Sales</th><th class="admin-only">Total Purchases</th><th class="admin-only">Total Profit</th></tr>`;
+        document.getElementById('report-table-head').innerHTML = `<tr><th>Date</th><th>Items Sold</th><th>Total Sales</th><th class="admin-only">Total Purchases</th><th class="admin-only">Sales Profit</th><th class="admin-only">Expenses</th><th class="admin-only">Net Profit</th></tr>`;
         const tableBody = document.getElementById('report-table');
         
-        tableBody.innerHTML = data.length === 0 ? '<tr><td colspan="5" class="text-center py-4">No data for this report.</td></tr>' 
+        tableBody.innerHTML = data.length === 0 ? '<tr><td colspan="7" class="text-center py-4">No data for this report.</td></tr>' 
             : data.map(row => `<tr>
                 <td>${row.date}</td>
                 <td>${row.itemsSold}</td>
                 <td>${formatNumber(row.totalSales)}</td>
                 <td class="admin-only">${formatNumber(row.totalPurchases)}</td>
                 <td class="text-success fw-bold admin-only">${formatNumber(row.totalProfit)}</td>
+                <td class="text-danger fw-bold admin-only">${formatNumber(row.totalExpenses)}</td>
+                <td class="fw-bold admin-only ${row.totalProfit - row.totalExpenses < 0 ? 'text-danger' : 'text-success'}">${formatNumber(row.totalProfit - row.totalExpenses)}</td>
               </tr>`).join('');
         hideLoading();
     }
@@ -2413,6 +2482,8 @@
                 allPaymentsHistory = data.paymentsHistory || [];
                 allPurchaseHistory = data.purchaseHistory || [];
                 allLostStockHistory = data.lostStockHistory || [];
+        allRepairJobs = data.repairJobs || [];
+        allExpenses = data.expenses || [];
                 
                 updateSyncStatus('success', new Date().toLocaleTimeString());
                 isSyncing = false;
