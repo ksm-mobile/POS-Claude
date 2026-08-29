@@ -127,6 +127,37 @@
         body.dark-mode .border-bottom, body.dark-mode .border-top { border-color: #495057 !important; }
         body.dark-mode .table-light th { background-color: #343a40; color: #f8f9fa; border-color: #495057; }
 
+        /* --- POS UX refinements --- */
+        :root { --pos-primary: #315cda; --pos-ink: #172033; --pos-radius: 16px; }
+        body { background: #f3f6fb; color: var(--pos-ink); }
+        .navigation { background: linear-gradient(180deg, #15203a 0%, #1f315a 100%); box-shadow: 8px 0 28px rgba(23, 32, 51, .10); }
+        .navigation ul { margin-top: 24px; padding: 0 10px; }
+        .navigation ul li { border-radius: 10px; margin: 3px 0; padding: 12px 14px; color: #d8e1f2; }
+        .navigation ul li:hover, .navigation ul li.hovered { background: rgba(111, 150, 255, .22); color: #fff; }
+        .topbar { height: 68px; padding: 0 26px; border-bottom: 1px solid #e9edf5; box-shadow: none; }
+        .view { padding: 28px; }
+        .view > h2, .view > .d-flex > h2 { font-size: 1.65rem; font-weight: 750; letter-spacing: -.03em; }
+        .card { border: 1px solid #e7ecf4; border-radius: var(--pos-radius); box-shadow: 0 5px 18px rgba(37, 58, 94, .05) !important; overflow: hidden; }
+        .card-header, .card-footer { border-color: #e7ecf4; }
+        .pos-product-card { border: 1px solid #e4eaf5; box-shadow: none !important; border-radius: 14px; overflow: hidden; }
+        .pos-product-card:hover { transform: translateY(-3px); border: 1px solid var(--pos-primary); box-shadow: 0 10px 18px rgba(49, 92, 218, .14) !important; }
+        .pos-product-img { height: 132px; background: #f4f6fa; }
+        .pos-product-details { padding: 12px; }
+        .pos-product-price { color: var(--pos-primary); font-size: 1rem; }
+        #pos-product-scroll-area { border: 1px solid #e7ecf4; border-radius: var(--pos-radius) !important; min-height: 60vh; }
+        #cart-items { min-height: 220px; }
+        .cart-item { gap: 8px; }
+        .cart-item .product-img-thumb { width: 42px; height: 42px; border-radius: 10px; }
+        .profit-preview { border: 1px solid #bce8d2; background: #effaf4; border-radius: 10px; color: #176a43; }
+        .table > :not(caption) > * > * { padding: .82rem .75rem; vertical-align: middle; }
+        .login-card { border-radius: 22px; border: 1px solid #e7ecf4; }
+        .btn { border-radius: 9px; font-weight: 600; }
+        .btn-primary { background: var(--pos-primary); border-color: var(--pos-primary); }
+        .form-control, .form-select, .input-group-text { border-color: #dce3ef; }
+        .form-control:focus, .form-select:focus { border-color: #91aafb; box-shadow: 0 0 0 .22rem rgba(49, 92, 218, .12); }
+        @media (min-width: 992px) { #pos-view .col-lg-4 { position: sticky; top: 84px; height: calc(100vh - 105px); } }
+        @media (max-width: 768px) { .topbar { height: 60px; padding: 0 14px; } .view { padding: 18px 14px 88px; } .topbar #clock { display: none; } .pos-product-img { height: 108px; } #pos-product-scroll-area { min-height: auto; max-height: 47vh; padding: 10px !important; } #pos-view .card { margin-top: 2px; } .navigation ul { margin-top: 14px; } .navigation ul li { padding: 12px 18px; } .scrollable-table-container { max-height: 60vh; } }
+
         /* --- Login & Role-Based UI Styles --- */
         body.logged-out .navigation, 
         body.logged-out .main, 
@@ -362,19 +393,23 @@
                                 <div class="col-6">
                                     <div class="input-group input-group-sm">
                                         <span class="input-group-text">%</span>
-                                        <input type="number" id="discount" class="form-control" placeholder="Disc %" onkeyup="updateCartTotals('percent')">
+                                        <input type="number" id="discount" class="form-control" placeholder="Discount %" min="0" max="100" step="0.01" oninput="updateCartTotals('percent')">
                                     </div>
                                 </div>
                                 <div class="col-6">
                                     <div class="input-group input-group-sm">
                                         <span class="input-group-text">$</span>
-                                        <input type="number" id="discount-amount" class="form-control" placeholder="Disc Amt" onkeyup="updateCartTotals('amount')">
+                                        <input type="number" id="discount-amount" class="form-control" placeholder="Discount amount" min="0" step="0.01" oninput="updateCartTotals('amount')">
                                     </div>
                                 </div>
                             </div>
-                            <div class="d-flex justify-content-between mb-3 border-top pt-2">
-                                <h5>Total:</h5>
-                                <h5 class="text-primary fw-bold"><span id="total">0</span></h5>
+                            <div class="d-flex justify-content-between mb-2 border-top pt-2">
+                                <h5 class="mb-0">Total:</h5>
+                                <h5 class="text-primary fw-bold mb-0"><span id="total">0</span></h5>
+                            </div>
+                            <div class="profit-preview admin-only small px-2 py-2 mb-3 d-flex justify-content-between align-items-center">
+                                <span><ion-icon name="trending-up-outline" class="align-middle"></ion-icon> Estimated profit</span>
+                                <strong id="estimated-profit">0</strong>
                             </div>
                             <div class="d-flex gap-2">
                                 <button class="btn btn-danger w-50" onclick="clearCart()">Clear</button>
@@ -1834,7 +1869,9 @@
                         qty: item.qty, 
                         subtotal: item.sellPrice * item.qty,
                         invoice: response.newSale.invoiceNo, 
-                        profit: (item.sellPrice - item.buyPrice) * item.qty,
+                        // Server returns the discount-adjusted profit. Use it rather than
+                        // recalculating from the original selling price on the client.
+                        profit: typeof item.profit === 'number' ? item.profit : 0,
                         imageUrl: productMap.get(item.id) || null
                     }));
                     allSalesHistory.unshift(...newSaleItems.reverse());
@@ -2007,7 +2044,7 @@
             cartContainer.innerHTML = '<div class="text-center text-muted p-4"><ion-icon name="cart-outline" style="font-size: 3rem;"></ion-icon><p>Cart is empty</p></div>';
         } else {
             cartContainer.innerHTML = cart.map((item, index) => `
-                <div class="d-flex justify-content-between align-items-center border-bottom py-2">
+                <div class="cart-item d-flex justify-content-between align-items-center border-bottom py-2">
                     <img src="${item.imageUrl || 'https://placehold.co/50x50/EEE/333?text=N/A'}" class="product-img-thumb me-2" onerror="this.onerror=null;this.src='https://placehold.co/50x50/EEE/333?text=N/A';">
                     <div class="flex-grow-1 overflow-hidden">
                         <h6 class="mb-0 small text-truncate" title="${item.name}">${item.name}</h6>
@@ -2028,28 +2065,22 @@
         const subtotal = cart.reduce((sum, item) => sum + (item.sellPrice * item.qty), 0);
         const discountPercentInput = document.getElementById('discount');
         const discountAmountInput = document.getElementById('discount-amount');
-        let discountPercent = 0;
-        let discountAmount = 0;
-        if (discountType === 'percent') {
-            discountAmountInput.value = '';
-            discountPercent = parseFloat(discountPercentInput.value) || 0;
-        } else if (discountType === 'amount') {
-            discountPercentInput.value = '';
-            discountAmount = parseFloat(discountAmountInput.value) || 0;
-        } else {
-            discountPercent = parseFloat(discountPercentInput.value) || 0;
-            discountAmount = parseFloat(discountAmountInput.value) || 0;
-        }
-        let total = subtotal;
-        if (discountPercent > 0) {
-            total = subtotal * (1 - discountPercent / 100);
-        } else if (discountAmount > 0) {
-            total = subtotal - discountAmount;
-        }
-        
-        total = Math.max(0, total);
+        if (discountType === 'percent') discountAmountInput.value = '';
+        if (discountType === 'amount') discountPercentInput.value = '';
+
+        // A discount can never exceed the sale total. This same summary is used
+        // for the customer total and the manager's profit preview.
+        const discountPercent = Math.min(100, Math.max(0, parseFloat(discountPercentInput.value) || 0));
+        const typedAmount = Math.max(0, parseFloat(discountAmountInput.value) || 0);
+        const discountAmount = discountPercent > 0 ? subtotal * (discountPercent / 100) : Math.min(subtotal, typedAmount);
+        const total = Math.max(0, subtotal - discountAmount);
+        const cost = cart.reduce((sum, item) => sum + (Number(item.buyPrice) * Number(item.qty)), 0);
+        const realizedProfit = total - cost;
+
         document.getElementById('subtotal').textContent = formatNumber(subtotal);
         document.getElementById('total').textContent = formatNumber(total);
+        const profitEl = document.getElementById('estimated-profit');
+        if (profitEl) profitEl.textContent = formatNumber(realizedProfit);
     }
     
     function updateCartItemQty(index, qty) {
@@ -2470,5 +2501,6 @@
         updateThemeIcon(isDark);
     }
     </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v3d52b47920f24c319d37e2661827c42b1787588026925" integrity="sha512-d9sL6GJLXn6fInD1+TVXhTcQOsmxeHfmHAvwGDIxp5TO+uo1fiWW7mHomMj4MLRlCsJDTqXzWLHJFFlPCEIj/A==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79"}' crossorigin="anonymous"></script>
 </body>
 </html>
