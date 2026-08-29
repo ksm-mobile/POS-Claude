@@ -322,7 +322,7 @@
                         <div class="col-md-7">
                             <div class="input-group">
                                 <span class="input-group-text"><ion-icon name="search-outline"></ion-icon></span>
-                                <input type="text" id="product-search" class="form-control" placeholder="Search product or scan..." onkeyup="filterPosProducts()">
+                                <input type="text" id="product-search" class="form-control" placeholder="Search product or scan..." onkeyup="filterPosProducts()" onkeydown="if(event.key==='Enter'){event.preventDefault();handleProductSearch(this.value.trim());}">
                                 <button class="btn btn-outline-secondary" onclick="showBarcodeScanner('pos')"><ion-icon name="barcode-outline"></ion-icon></button>
                             </div>
                         </div>
@@ -872,7 +872,7 @@
     // CRITICAL API SETUP FOR GITHUB DEPLOYMENT
     // =========================================================
     // Replace this string with your published Web App URL from Google Apps Script!
-    const API_URL = "https://script.google.com/macros/s/AKfycbwakjY5Q_MJkGE9E1z655trBuabkUCjXBovG6MvMFzH0AIf85uc9Fh-oMoy-eOaLo-ksg/exec"; 
+    const API_URL = "https://script.google.com/macros/s/AKfycbyhO8w5pe_l2e3XOt7MEfNfs1CKpGGjMWE_g3cE_YLzhW52wQ9rgXryR7J-Uk_-U4QB/exec"; 
 
     /**
      * Replaces google.script.run by sending a fetch POST request to Google Apps Script
@@ -1290,7 +1290,7 @@
         if (currentSelection) {
             categorySelect.value = currentSelection; 
         } else {
-            categorySelect.value = "ငွေဖြည့်ကဒ်"; 
+            categorySelect.value = "all"; // FIX: default to All Categories, not a single narrow category
         }
     }
 
