@@ -136,6 +136,11 @@
         .repair-time.completed { background: #eafaf2; color: #128451; }
         .repair-total { font-size: 1.12rem; font-weight: 800; color: #15213c; }
         .parts-row { background: #f8faff; border: 1px solid #e4ebf7; border-radius: 10px; padding: 10px; }
+        .expense-list { display: grid; gap: 12px; }
+        .expense-card { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 16px; border: 1px solid #e7ecf4; border-left: 4px solid #ef5b5b; border-radius: 16px; background: #fff; box-shadow: 0 4px 13px rgba(37, 58, 94, .05); }
+        .expense-card__category { font-size: .74rem; font-weight: 800; letter-spacing: .04em; color: #b42318; text-transform: uppercase; }
+        .expense-card__amount { align-self: center; color: #b42318; font-size: 1.06rem; font-weight: 800; white-space: nowrap; }
+        .expense-card__meta { color: #697586; font-size: .78rem; }
 
         /* --- POS UX refinements --- */
         :root { --pos-primary: #315cda; --pos-ink: #172033; --pos-radius: 16px; }
@@ -166,7 +171,7 @@
         .form-control, .form-select, .input-group-text { border-color: #dce3ef; }
         .form-control:focus, .form-select:focus { border-color: #91aafb; box-shadow: 0 0 0 .22rem rgba(49, 92, 218, .12); }
         @media (min-width: 992px) { #pos-view .col-lg-4 { position: sticky; top: 84px; height: calc(100vh - 105px); } }
-        @media (max-width: 768px) { .topbar { height: 60px; padding: 0 14px; } .view { padding: 18px 14px 88px; } .topbar #clock { display: none; } .pos-product-img { height: 108px; } #pos-product-scroll-area { min-height: auto; max-height: 47vh; padding: 10px !important; } #pos-view .card { margin-top: 2px; } .navigation ul { margin-top: 14px; } .navigation ul li { padding: 12px 18px; } .scrollable-table-container { max-height: 60vh; } }
+        @media (max-width: 768px) { .topbar { height: 60px; padding: 0 14px; } .view { padding: 18px 14px 88px; } .topbar #clock { display: none; } .pos-product-img { height: 108px; } #pos-product-scroll-area { min-height: auto; max-height: 47vh; padding: 10px !important; } #pos-view .card { margin-top: 2px; } .navigation ul { margin-top: 14px; } .navigation ul li { padding: 12px 18px; } .scrollable-table-container { max-height: 60vh; } .module-header { align-items: flex-start !important; gap: 12px; } .module-header .btn { flex: 0 0 auto; } .repair-job-card { padding: 14px; } .repair-job-card > div { flex-direction: column; } .repair-job-card .text-end { align-items: stretch !important; text-align: left !important; } .repair-job-card .form-select { width: 100%; } .expense-card { padding: 14px; } }
 
         /* --- Login & Role-Based UI Styles --- */
         body.logged-out .navigation, 
@@ -518,11 +523,11 @@
             </div>
         </div>
         <!-- Repair Jobs View -->
-        <div id="repairs-view" class="view"><div class="d-flex justify-content-between align-items-center mb-4"><div><h2 class="mb-1">Repair Jobs</h2><p class="text-muted mb-0">Track devices from check-in to collection.</p></div><button class="btn btn-primary" onclick="showRepairJobModal()"><ion-icon name="add-circle-outline"></ion-icon> New Repair</button></div><div class="card shadow-sm mb-3"><div class="card-body p-3"><div class="input-group"><span class="input-group-text"><ion-icon name="search-outline"></ion-icon></span><input id="repair-search" class="form-control" placeholder="Search ticket, customer, phone, device, or IMEI" oninput="loadRepairJobs()"></div></div></div><section id="repair-jobs-list" class="repair-job-list"></section></div>
+        <div id="repairs-view" class="view"><div class="module-header d-flex justify-content-between align-items-center mb-4"><div><h2 class="mb-1">Repair Jobs</h2><p class="text-muted mb-0">Track devices from check-in to collection.</p></div><button class="btn btn-primary" onclick="showRepairJobModal()"><ion-icon name="add-circle-outline"></ion-icon> New Repair</button></div><div class="card shadow-sm mb-3"><div class="card-body p-3"><div class="input-group"><span class="input-group-text"><ion-icon name="search-outline"></ion-icon></span><input id="repair-search" class="form-control" placeholder="Search ticket, customer, phone, device, or IMEI" oninput="loadRepairJobs()"></div></div></div><section id="repair-jobs-list" class="repair-job-list"></section></div>
         <!-- Expenses View -->
         <div id="expenses-view" class="view">
-            <div class="d-flex justify-content-between align-items-center mb-4"><div><h2 class="mb-1">Expenses</h2><p class="text-muted mb-0">Record business spending and operating costs.</p></div><button class="btn btn-primary" onclick="showExpenseModal()"><ion-icon name="add-circle-outline"></ion-icon> Add Expense</button></div>
-            <div class="card shadow-sm"><div class="card-body p-0 table-responsive scrollable-table-container"><table class="table table-hover mb-0"><thead class="table-light"><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Recorded By</th><th>Remark</th></tr></thead><tbody id="expenses-table"></tbody></table></div></div>
+            <div class="module-header d-flex justify-content-between align-items-center mb-4"><div><h2 class="mb-1">Expenses</h2><p class="text-muted mb-0">Record business spending and operating costs.</p></div><button class="btn btn-primary" onclick="showExpenseModal()"><ion-icon name="add-circle-outline"></ion-icon> Add Expense</button></div>
+            <section id="expenses-list" class="expense-list" aria-live="polite"></section>
         </div>
         <!-- 5. Sales History View -->
         <div id="sales-view" class="view">
@@ -1480,6 +1485,58 @@
     }
 
     function formatMoney(value) { return `${formatNumber(value)} MMK`; }
+    function localDateValue(date = new Date()) {
+        const offsetDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+        return offsetDate.toISOString().slice(0, 10);
+    }
+    function loadExpenses() {
+        const list = document.getElementById('expenses-list');
+        if (!list) return;
+        const expenses = [...allExpenses].sort((a, b) => new Date(b.date) - new Date(a.date));
+        list.innerHTML = expenses.length ? expenses.map(expense => `
+            <article class="expense-card">
+                <div>
+                    <div class="expense-card__category">${expense.category || 'Other'}</div>
+                    <div class="fw-semibold mt-1">${expense.description || 'Business expense'}</div>
+                    <div class="expense-card__meta mt-2">${expense.date ? new Date(expense.date).toLocaleDateString() : 'No date'} · Recorded by ${expense.recordedBy || 'Unknown'}</div>
+                    ${expense.remark ? `<div class="small text-muted mt-1">${expense.remark}</div>` : ''}
+                </div>
+                <div class="expense-card__amount">− ${formatMoney(expense.amount || 0)}</div>
+            </article>`).join('') : '<div class="text-center text-muted p-5">No expenses recorded yet.</div>';
+    }
+    function showExpenseModal() {
+        if (currentUserRole !== 'admin') return showToast('Only an admin can record expenses.', 'error');
+        document.getElementById('expense-form').reset();
+        document.getElementById('expense-date').value = localDateValue();
+        expenseModal.show();
+    }
+    function saveExpense() {
+        if (currentUserRole !== 'admin') return showToast('Only an admin can record expenses.', 'error');
+        const expense = {
+            date: document.getElementById('expense-date').value,
+            amount: Number(document.getElementById('expense-amount').value),
+            category: document.getElementById('expense-category').value,
+            description: document.getElementById('expense-description').value.trim(),
+            remark: document.getElementById('expense-remark').value.trim(),
+            recordedBy: currentUsername || 'Unknown'
+        };
+        if (!expense.date || !expense.category || !(expense.amount > 0)) {
+            return showToast('Date, category, and a valid amount are required.', 'error');
+        }
+        showLoading();
+        apiCall('saveExpense', expense)
+            .then(response => {
+                allExpenses = response.expenses || [];
+                loadExpenses();
+                expenseModal.hide();
+                showToast(response.status);
+                hideLoading();
+            })
+            .catch(error => {
+                showToast('Could not save expense: ' + error.message, 'error');
+                hideLoading();
+            });
+    }
     function repairStatusClass(status) { return status === 'Completed' || status === 'Ready for Pickup' ? 'bg-success' : status === 'Cancelled' ? 'bg-dark' : status === 'Waiting Parts' ? 'bg-warning text-dark' : 'bg-primary'; }
     function loadRepairJobs() { const term = (document.getElementById('repair-search')?.value || '').toLowerCase(); const jobs = allRepairJobs.filter(job => [job.ticketId,job.customerName,job.phone,job.device,job.issue,job.imeiSn].some(v => String(v || '').toLowerCase().includes(term))); const list = document.getElementById('repair-jobs-list'); list.innerHTML = jobs.length ? jobs.map(job => `<article class="repair-job-card"><div class="d-flex justify-content-between gap-3"><div class="d-flex gap-3"><div class="repair-icon"><ion-icon name="construct-outline"></ion-icon></div><div><div class="d-flex align-items-center gap-2 flex-wrap"><h5 class="mb-0 fw-bold">${job.device}</h5><span class="repair-ticket">${job.ticketId}</span></div><div class="small mt-1">Customer: <strong>${job.customerName}</strong> · ${job.phone}</div><span class="repair-time">Start: ${new Date(job.createdAt).toLocaleString()}</span>${job.completedAt ? `<span class="repair-time completed">Finish: ${new Date(job.completedAt).toLocaleString()}</span>` : ''}<div class="fst-italic small mt-2">Issue: ${job.issue}</div><div class="repair-meta mt-2">IMEI/SN: ${job.imeiSn || '—'} &nbsp; CONDITION: ${job.initialCondition || '—'}</div></div></div><div class="text-end d-flex flex-column align-items-end gap-2"><select class="form-select form-select-sm fw-bold ${job.status === 'Completed' ? 'text-success' : ''}" onchange="updateRepairStatus('${job.ticketId}', this.value)"><option ${job.status==='Received'?'selected':''}>Received</option><option ${job.status==='Diagnosing'?'selected':''}>Diagnosing</option><option ${job.status==='Waiting Parts'?'selected':''}>Waiting Parts</option><option ${job.status==='In Repair'?'selected':''}>In Repair</option><option ${job.status==='Ready for Pickup'?'selected':''}>Ready for Pickup</option><option ${job.status==='Completed'?'selected':''}>Completed</option><option ${job.status==='Cancelled'?'selected':''}>Cancelled</option></select><div class="repair-total">${formatMoney(job.total)}</div><button class="btn btn-sm btn-outline-secondary" onclick="editRepairJob('${job.ticketId}')"><ion-icon name="create-outline"></ion-icon> Edit</button></div></div></article>`).join('') : '<div class="text-center text-muted p-5">No repair jobs found.</div>'; }
     function renderRepairParts() { const list = document.getElementById('repair-parts-list'); list.innerHTML = repairParts.map((part,index) => `<div class="parts-row row g-2 align-items-center mb-2"><div class="col-md-4"><input class="form-control form-control-sm" placeholder="Part name" value="${part.name || ''}" oninput="repairParts[${index}].name=this.value"></div><div class="col-3 col-md-3"><input class="form-control form-control-sm" type="number" min="0" step="0.01" placeholder="Cost" value="${part.cost || ''}" oninput="repairParts[${index}].cost=this.value;recalculateRepairTotal()"></div><div class="col-3 col-md-3"><input class="form-control form-control-sm" type="number" min="0" step="0.01" placeholder="Charge" value="${part.price || ''}" oninput="repairParts[${index}].price=this.value;recalculateRepairTotal()"></div><div class="col-2"><button type="button" class="btn btn-sm btn-outline-danger w-100" onclick="removeRepairPart(${index})"><ion-icon name="trash-outline"></ion-icon></button></div></div>`).join(''); recalculateRepairTotal(); }
