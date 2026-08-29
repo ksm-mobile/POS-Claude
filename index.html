@@ -497,7 +497,7 @@
                 <div class="card-body p-0 scrollable-table-container">
                     <table class="table table-hover mb-0">
                         <!-- Profit Column is Admin Only -->
-                        <thead class="table-light"><tr><th>Img</th><th>Status</th><th>Date</th><th>Item</th><th>Price</th><th>Qty</th><th>Subtotal</th><th>Invoice</th><th class="admin-only">Profit</th></tr></thead>
+                        <thead class="table-light"><tr><th>Img</th><th>Status</th><th>Date</th><th>Item</th><th>Price</th><th>Qty</th><th>Subtotal</th><th>Invoice</th><th>Seller</th><th class="admin-only">Profit</th></tr></thead>
                         <tbody id="sales-table"></tbody>
                     </table>
                 </div>
@@ -517,7 +517,7 @@
                 <div class="card-body p-0 scrollable-table-container">
                     <table class="table table-hover mb-0">
                         <!-- Profit Column is Admin Only -->
-                        <thead class="table-light"><tr><th>Date</th><th>Invoice</th><th>Paid</th><th>Total</th><th class="admin-only">Buy Cost</th><th>Change</th><th class="admin-only">Profit</th><th>Status</th></tr></thead>
+                        <thead class="table-light"><tr><th>Date</th><th>Invoice</th><th>Seller</th><th>Paid</th><th>Total</th><th class="admin-only">Buy Cost</th><th>Change</th><th class="admin-only">Profit</th><th>Status</th></tr></thead>
                         <tbody id="payments-table"></tbody>
                     </table>
                 </div>
@@ -944,7 +944,8 @@
     let cameraContext = ''; 
     let syncInterval;
     let isSyncing = false;
-    let currentUserRole = null; 
+    let currentUserRole = null;
+    let currentUsername = '';
     let isProcessingScan = false; // ADD THIS: Prevents double-scanning
 
     // Bootstrap Modal instances
@@ -1045,6 +1046,7 @@
     }
 
     function completeLogin(username) {
+        currentUsername = username;
         document.body.classList.remove('logged-out');
         document.getElementById('login-form').reset();
         
@@ -1058,6 +1060,7 @@
 
     function logout() {
         currentUserRole = null;
+        currentUsername = '';
         document.body.classList.add('logged-out'); 
         document.body.classList.remove('role-worker');
         document.getElementById('login-username').value = '';
@@ -1436,7 +1439,7 @@
         const pageData = filteredData.slice(startIndex, startIndex + ITEMS_PER_PAGE);
         const tableBody = document.getElementById('sales-table');
         
-        tableBody.innerHTML = pageData.length === 0 ? '<tr><td colspan="9" class="text-center py-4">No sales found.</td></tr>' : pageData.map(sale => `<tr>
+        tableBody.innerHTML = pageData.length === 0 ? '<tr><td colspan="10" class="text-center py-4">No sales found.</td></tr>' : pageData.map(sale => `<tr>
             <td><img src="${sale.imageUrl || 'https://placehold.co/50x50/EEE/333?text=N/A'}" class="product-img-thumb" onerror="this.onerror=null;this.src='https://placehold.co/50x50/EEE/333?text=N/A';"></td>
             <td class="align-middle"><span class="badge bg-success">${sale.status}</span></td>
             <td class="align-middle">${new Date(sale.date).toLocaleString()}</td>
@@ -1445,6 +1448,7 @@
             <td class="align-middle">${sale.qty}</td>
             <td class="align-middle fw-bold">${formatNumber(sale.subtotal)}</td>
             <td class="align-middle text-primary">${sale.invoice}</td>
+            <td class="align-middle"><span class="badge bg-light text-dark border">${sale.seller || 'Unknown'}</span></td>
             <td class="align-middle text-success fw-bold admin-only">${formatNumber(sale.profit)}</td>
         </tr>`).join('');
         renderPagination('sales-pagination', page, totalPages, 'loadSalesTable');
@@ -1735,10 +1739,11 @@
         const tableBody = document.getElementById('payments-table');
         
         tableBody.innerHTML = pageData.length === 0 
-            ? '<tr><td colspan="8" class="text-center py-4">No payments found.</td></tr>' 
+            ? '<tr><td colspan="9" class="text-center py-4">No payments found.</td></tr>' 
             : pageData.map(p => `<tr>
                 <td>${new Date(p.date).toLocaleString()}</td>
                 <td class="text-primary">${p.invoice}</td>
+                <td><span class="badge bg-light text-dark border">${p.seller || 'Unknown'}</span></td>
                 <td class="fw-bold">${formatNumber(p.amountPaid)}</td>
                 <td>${formatNumber(p.totalSales)}</td>
                 <td class="admin-only">${formatNumber(p.totalBuy)}</td>
@@ -1845,6 +1850,7 @@
             total: total, 
             amountPaid: received, 
             change: received - total,
+            soldBy: { username: currentUsername || 'Unknown', role: currentUserRole || 'cashier' },
             discountPercent: discountPercent,
             discountAmount: discountAmount
         };
@@ -1869,6 +1875,7 @@
                         qty: item.qty, 
                         subtotal: item.sellPrice * item.qty,
                         invoice: response.newSale.invoiceNo, 
+                        seller: response.newSale.soldBy?.username || 'Unknown',
                         // Server returns the discount-adjusted profit. Use it rather than
                         // recalculating from the original selling price on the client.
                         profit: typeof item.profit === 'number' ? item.profit : 0,
@@ -1924,6 +1931,7 @@
                 <div style="border-bottom: 1px dashed #000; padding-bottom: 3px; margin-bottom: 3px; font-size: 11px;">
                     <div style="display: flex; justify-content: space-between;"><span>Inv:</span> <span>${saleData.invoiceNo}</span></div>
                     <div style="display: flex; justify-content: space-between;"><span>Date:</span> <span>${new Date(saleData.date).toLocaleDateString()} ${new Date(saleData.date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span></div>
+                    <div style="display: flex; justify-content: space-between;"><span>Seller:</span> <span>${saleData.soldBy?.username || 'Unknown'} (${saleData.soldBy?.role || 'cashier'})</span></div>
                 </div>
                 
                 <div style="border-bottom: 1px dashed #000; padding-bottom: 3px; margin-bottom: 3px; font-size: 11px;">
