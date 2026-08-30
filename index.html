@@ -188,6 +188,61 @@
 
         /* Hides admin elements for workers */
         body.role-worker .admin-only { display: none !important; }
+
+        /* ===========================================================
+           PERFORMANCE + SMOOTHNESS PASS
+           =========================================================== */
+        :root { --ease: cubic-bezier(.22,.61,.36,1); }
+
+        /* Views rise slightly instead of just fading - reads as smoother */
+        .view { animation: viewIn .26s var(--ease) both; }
+        @keyframes viewIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+        /* Loading overlay: label + soft backdrop so it feels intentional */
+        .loading-box { display: flex; flex-direction: column; align-items: center; gap: .65rem; }
+        .loading-label { font-size: .8rem; font-weight: 600; color: #6c757d; letter-spacing: .02em; }
+
+        /* Skeleton placeholders - show structure instantly while data loads */
+        .skel {
+            background: linear-gradient(90deg, #e9ecef 25%, #f4f6f8 37%, #e9ecef 63%);
+            background-size: 400% 100%;
+            animation: skel 1.25s ease-in-out infinite;
+            border-radius: 6px;
+        }
+        @keyframes skel { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+        .skel-card { height: 100%; min-height: 235px; }
+        .skel-line { height: 12px; margin-bottom: 9px; }
+        .skel-line.w40 { width: 40%; } .skel-line.w60 { width: 60%; } .skel-line.w80 { width: 80%; }
+        .skel-thumb { width: 50px; height: 50px; flex: 0 0 50px; }
+
+        /* Images fade in rather than popping in mid-layout */
+        .product-img-thumb, .pos-product-img, .card-img-top { background: #eef0f2; }
+
+        /* Touch feedback: cards respond immediately to a tap */
+        @media (hover: none) {
+            .pos-product-card:active { transform: scale(.97); }
+            .nav-item:active { opacity: .7; }
+        }
+
+        /* Sticky headers inside the scrolling tables */
+        .scrollable-table-container { overscroll-behavior: contain; }
+        .scrollable-table-container thead th { position: sticky; top: 0; z-index: 2; }
+
+        /* Slim scrollbars */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-thumb { background: rgba(0,0,0,.22); border-radius: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+
+        /* "Saved offline / pending sync" indicator */
+        #pending-badge { font-size: .7rem; font-weight: 700; cursor: default; }
+
+        /* Respect the OS "reduce motion" setting */
+        @media (prefers-reduced-motion: reduce) {
+            .view { animation: none; }
+            .skel { animation: none; }
+            .navigation, .main, .pos-product-card { transition: none; }
+            .pos-product-card:hover { transform: none; }
+        }
     </style>
 </head>
 <body class="logged-out">
@@ -295,6 +350,7 @@
                 <div id="sync-status" class="small text-muted d-none d-md-block">
                     <span class="dot success"></span><span id="sync-status-text">Standby</span>
                 </div>
+                <span id="pending-badge" class="badge bg-warning text-dark d-none" title="Saved on this device, waiting to sync to the server">Offline: 0</span>
                 <div class="fw-bold text-primary" id="clock">--:--:--</div>
                 <button class="btn btn-sm btn-outline-primary" onclick="syncData()" title="Sync Data">
                     <ion-icon name="sync-outline"></ion-icon>
@@ -819,7 +875,7 @@
         </div>
     </div>
     <!-- Repair Job Modal -->
-    <div class="modal fade" id="repair-job-modal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><div><h5 class="modal-title" id="repair-modal-title">New Repair Job</h5><small class="text-muted" id="repair-ticket-preview">A ticket ID will be created automatically</small></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><form id="repair-job-form"><div class="row g-3"><div class="col-md-6"><label class="form-label">Customer Name *</label><input id="repair-customer-name" class="form-control" required></div><div class="col-md-6"><label class="form-label">Phone *</label><input id="repair-phone" class="form-control" inputmode="tel" required></div><div class="col-md-6"><label class="form-label">Device *</label><input id="repair-device" class="form-control" placeholder="e.g. Tecno Ki5k" required></div><div class="col-md-6"><label class="form-label">IMEI / Serial Number</label><input id="repair-imei" class="form-control"></div><div class="col-12"><label class="form-label">Issue *</label><textarea id="repair-issue" class="form-control" rows="2" required></textarea></div><div class="col-12"><label class="form-label">Initial Condition</label><textarea id="repair-condition" class="form-control" rows="2" placeholder="Scratches, screen condition, included accessories..."></textarea></div><div class="col-md-6"><label class="form-label">Status</label><select id="repair-status" class="form-select"><option>Received</option><option>Diagnosing</option><option>Waiting Parts</option><option>In Repair</option><option>Ready for Pickup</option><option>Completed</option><option>Cancelled</option></select></div><div class="col-md-6"><label class="form-label">Service Fee</label><input id="repair-service-fee" class="form-control" type="number" min="0" step="0.01" value="0" oninput="recalculateRepairTotal()"></div><div class="col-12"><div class="d-flex justify-content-between align-items-center mb-2"><label class="form-label mb-0">Spare Parts</label><button type="button" class="btn btn-sm btn-outline-primary" onclick="addRepairPart()"><ion-icon name="add-outline"></ion-icon> Add Part</button></div><div id="repair-parts-list"></div><small class="text-muted">Choose an inventory product to reserve it when the job is completed, or leave it as a manual part. Cost and charge are per item.</small></div><div class="col-md-6"><label class="form-label">Parts Cost</label><input id="repair-parts-cost" class="form-control" readonly value="0"></div><div class="col-md-6"><label class="form-label">Customer Total</label><input id="repair-total" class="form-control fw-bold text-primary" readonly value="0"></div><div class="col-12"><label class="form-label">Remark</label><textarea id="repair-remark" class="form-control" rows="2"></textarea></div></div></form></div><div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" onclick="saveRepairJob()">Save Repair Job</button></div></div></div></div>
+    <div class="modal fade" id="repair-job-modal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><div><h5 class="modal-title" id="repair-modal-title">New Repair Job</h5><small class="text-muted" id="repair-ticket-preview">A ticket ID will be created automatically</small></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><form id="repair-job-form"><div class="row g-3"><div class="col-md-6"><label class="form-label">Customer Name *</label><input id="repair-customer-name" class="form-control" required></div><div class="col-md-6"><label class="form-label">Phone *</label><input id="repair-phone" class="form-control" inputmode="tel" required></div><div class="col-md-6"><label class="form-label">Device *</label><input id="repair-device" class="form-control" placeholder="e.g. Tecno Ki5k" required></div><div class="col-md-6"><label class="form-label">IMEI / Serial Number</label><input id="repair-imei" class="form-control"></div><div class="col-12"><label class="form-label">Issue *</label><textarea id="repair-issue" class="form-control" rows="2" required></textarea></div><div class="col-12"><label class="form-label">Initial Condition</label><textarea id="repair-condition" class="form-control" rows="2" placeholder="Scratches, screen condition, included accessories..."></textarea></div><div class="col-md-6"><label class="form-label">Status</label><select id="repair-status" class="form-select"><option>Received</option><option>Diagnosing</option><option>Waiting Parts</option><option>In Repair</option><option>Ready for Pickup</option><option>Completed</option><option>Cancelled</option></select></div><div class="col-md-6"><label class="form-label">Service Fee</label><input id="repair-service-fee" class="form-control" type="number" min="0" step="0.01" value="0" oninput="recalculateRepairTotal()"></div><div class="col-12"><div class="d-flex justify-content-between align-items-center mb-2"><label class="form-label mb-0">Spare Parts</label><button type="button" class="btn btn-sm btn-outline-primary" onclick="addRepairPart()"><ion-icon name="add-outline"></ion-icon> Add Part</button></div><div id="repair-parts-list"></div><small class="text-muted">Set the part cost for profit calculation and charge for the customer total.</small></div><div class="col-md-6"><label class="form-label">Parts Cost</label><input id="repair-parts-cost" class="form-control" readonly value="0"></div><div class="col-md-6"><label class="form-label">Customer Total</label><input id="repair-total" class="form-control fw-bold text-primary" readonly value="0"></div><div class="col-12"><label class="form-label">Remark</label><textarea id="repair-remark" class="form-control" rows="2"></textarea></div></div></form></div><div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" onclick="saveRepairJob()">Save Repair Job</button></div></div></div></div>
     <!-- Expense Modal -->
     <div class="modal fade" id="expense-modal" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">Add Expense</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><form id="expense-form"><div class="row g-3"><div class="col-md-6"><label class="form-label">Date *</label><input id="expense-date" type="date" class="form-control" required></div><div class="col-md-6"><label class="form-label">Amount *</label><input id="expense-amount" type="number" min="0.01" step="0.01" class="form-control" required></div><div class="col-12"><label class="form-label">Category *</label><select id="expense-category" class="form-select" required><option value="">Select category</option><option>Rent</option><option>Utilities</option><option>Transport</option><option>Supplies</option><option>Salary</option><option>Marketing</option><option>Other</option></select></div><div class="col-12"><label class="form-label">Description</label><input id="expense-description" class="form-control" placeholder="What was this expense for?"></div><div class="col-12"><label class="form-label">Remark</label><textarea id="expense-remark" class="form-control" rows="2"></textarea></div></div></form></div><div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" onclick="saveExpense()">Save Expense</button></div></div></div></div>
     <!-- Payment Modal -->
@@ -957,23 +1013,282 @@
     // Replace this string with your published Web App URL from Google Apps Script!
     const API_URL = "https://script.google.com/macros/s/AKfycbwakjY5Q_MJkGE9E1z655trBuabkUCjXBovG6MvMFzH0AIf85uc9Fh-oMoy-eOaLo-ksg/exec"; 
 
-    /**
-     * Replaces google.script.run by sending a fetch POST request to Google Apps Script
-     */
-    async function apiCall(actionName, payloadData = {}) {
+    async function rawApiCall(actionName, payloadData, timeoutMs) {
+        const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
         try {
             const response = await fetch(API_URL, {
                 method: "POST",
                 // Using text/plain prevents CORS preflight OPTIONS errors in Apps Script
                 headers: { "Content-Type": "text/plain;charset=utf-8" },
-                body: JSON.stringify({ action: actionName, payload: payloadData })
+                body: JSON.stringify({ action: actionName, payload: payloadData }),
+                signal: controller ? controller.signal : undefined
             });
             const result = await response.json();
-            if (!result.success) throw new Error(result.error);
+            if (!result.success) throw new Error(result.error || 'Unknown server error');
             return result.data;
-        } catch (error) {
-            console.error("API Error:", error);
-            throw error;
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    }
+
+    /**
+     * Replaces google.script.run by sending a fetch POST request to Google Apps Script.
+     *
+     * opts.allowQueue - when the device is offline, store the write in localStorage
+     *   and resolve with { __queued: true } rather than throwing, so a sale is never
+     *   lost to a dropped connection. flushOfflineQueue() replays it automatically.
+     * opts.timeout    - ms before the request is aborted (default 30s)
+     */
+    async function apiCall(actionName, payloadData = {}, opts = {}) {
+        let lastError;
+        for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+                return await rawApiCall(actionName, payloadData, opts.timeout || 30000);
+            } catch (error) {
+                lastError = error;
+                // Retry transient transport failures only - never a server-side error,
+                // and never a timeout (retrying a slow request just doubles the load).
+                const isTransient = error.name === 'TypeError' || error.message === 'Failed to fetch';
+                if (!isTransient || attempt === 1) break;
+                await new Promise(resolve => setTimeout(resolve, 400));
+            }
+        }
+        if (opts.allowQueue && isOfflineError(lastError)) {
+            enqueueAction(actionName, payloadData);
+            return { __queued: true };
+        }
+        console.error("API Error:", lastError);
+        throw lastError;
+    }
+
+    function isOfflineError(error) {
+        if (!error) return false;
+        if (navigator.onLine === false) return true;
+        return error.name === 'TypeError' || error.message === 'Failed to fetch' || error.name === 'AbortError';
+    }
+
+    // ---------------------------------------------------------------
+    // SAVE: offline write queue.
+    // A shop's connection drops at the worst possible moment. Writes made
+    // with { allowQueue: true } are kept on the device and replayed once the
+    // connection is back, so nothing has to be re-typed.
+    // ---------------------------------------------------------------
+    const OFFLINE_QUEUE_KEY = 'ksm_offline_queue_v1';
+
+    function getOfflineQueue() {
+        try { return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY)) || []; } catch (e) { return []; }
+    }
+    function setOfflineQueue(queue) {
+        try { localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue)); } catch (e) {}
+        refreshPendingBadge(queue.length);
+    }
+    function enqueueAction(action, payload) {
+        const queue = getOfflineQueue();
+        queue.push({
+            id: 'q' + Date.now() + Math.random().toString(36).slice(2, 7),
+            action: action, payload: payload, at: new Date().toISOString()
+        });
+        setOfflineQueue(queue);
+    }
+    function refreshPendingBadge(count) {
+        const badge = document.getElementById('pending-badge');
+        if (!badge) return;
+        const n = (typeof count === 'number') ? count : getOfflineQueue().length;
+        badge.classList.toggle('d-none', n === 0);
+        badge.textContent = 'Offline: ' + n;
+    }
+
+    let queueFlushRunning = false;
+    async function flushOfflineQueue() {
+        if (queueFlushRunning || navigator.onLine === false) return;
+        const queue = getOfflineQueue();
+        if (!queue.length) return;
+        queueFlushRunning = true;
+        try {
+            for (let i = 0; i < queue.length; i++) {
+                try {
+                    await rawApiCall(queue[i].action, queue[i].payload, 30000);
+                } catch (e) {
+                    setOfflineQueue(queue.slice(i)); // keep this and the rest for later
+                    return;
+                }
+            }
+            setOfflineQueue([]);
+            showToast('Offline changes synced to the server.');
+            invalidateHistoryCache();
+            syncData();
+        } finally {
+            queueFlushRunning = false;
+        }
+    }
+    window.addEventListener('online', flushOfflineQueue);
+
+    // ---------------------------------------------------------------
+    // FAST LOADING: boot cache + lazy history.
+    // The app used to download every sale, payment, purchase, repair and
+    // expense row before it would show a single product. Now it loads only
+    // what the first screen needs, paints instantly from last session's
+    // cached copy, and pulls each history tab on demand.
+    // ---------------------------------------------------------------
+    const BOOT_CACHE_KEY = 'ksm_boot_cache_v1';
+    const BOOT_CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
+    function saveBootCache(data) {
+        try { localStorage.setItem(BOOT_CACHE_KEY, JSON.stringify({ t: Date.now(), data: data })); } catch (e) {}
+    }
+    function readBootCache() {
+        try {
+            const raw = localStorage.getItem(BOOT_CACHE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || !parsed.data || Date.now() - parsed.t > BOOT_CACHE_MAX_AGE) return null;
+            return parsed.data;
+        } catch (e) { return null; }
+    }
+
+    const HISTORY_TTL = 60 * 1000;
+    let historyCache = {};
+    function invalidateHistoryCache(name) {
+        if (name && name !== 'all') delete historyCache[name];
+        else historyCache = {};
+    }
+
+    /**
+     * Fetches one history sheet on demand and hands it to `apply`.
+     * Results are reused for 60s so flipping between tabs feels instant.
+     */
+    let historyInFlight = {};
+
+    async function loadHistory(name, apply, opts) {
+        opts = opts || {};
+        const showPlaceholder = function (empty) {
+            if (opts.skeleton) showTableSkeleton(opts.skeleton, opts.cols || 6, empty ? 0 : 5);
+            if (opts.listPlaceholder) {
+                const el = document.getElementById(opts.listPlaceholder.id);
+                if (el) {
+                    el.innerHTML = empty
+                        ? '<div class="text-center text-muted p-5">Could not load data.</div>'
+                        : '<div class="text-center text-muted p-5">' + escapeHtml(opts.listPlaceholder.text) + '</div>';
+                }
+            }
+        };
+
+        const cached = historyCache[name];
+        if (cached && Date.now() - cached.t < HISTORY_TTL) { apply(cached.data); return cached.data; }
+
+        // Collapse duplicate requests: opening two tabs that need the same
+        // sheet shouldn't download it twice.
+        if (historyInFlight[name]) {
+            const data = await historyInFlight[name];
+            apply(data);
+            return data;
+        }
+
+        showPlaceholder(false);
+        const request = apiCall('getHistory', { sheet: name })
+            .then(function (data) {
+                const list = data || [];
+                historyCache[name] = { data: list, t: Date.now() };
+                return list;
+            });
+
+        historyInFlight[name] = request;
+        try {
+            const list = await request;
+            apply(list);
+            return list;
+        } catch (err) {
+            showPlaceholder(true);
+            showToast('Could not load ' + name + ': ' + err.message, 'error');
+            return null;
+        } finally {
+            delete historyInFlight[name];
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // Small shared helpers
+    // ---------------------------------------------------------------
+
+    /** Escapes user-supplied text before it is injected via innerHTML. */
+    function escapeHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    /** Delays a handler so typing doesn't rebuild a whole grid per keystroke. */
+    function debounce(fn, wait) {
+        let timer;
+        return function () {
+            const args = arguments, self = this;
+            clearTimeout(timer);
+            timer = setTimeout(function () { fn.apply(self, args); }, wait || 180);
+        };
+    }
+
+    function showTableSkeleton(tableId, cols, rows) {
+        const body = document.getElementById(tableId);
+        if (!body) return;
+        if (!rows) { body.innerHTML = '<tr><td colspan="' + cols + '" class="text-center py-4">Could not load data.</td></tr>'; return; }
+        body.innerHTML = Array.from({ length: rows }).map(function () {
+            return '<tr>' + Array.from({ length: cols }).map(function () {
+                return '<td><div class="skel skel-line"></div></td>';
+            }).join('') + '</tr>';
+        }).join('');
+    }
+
+    function showGridSkeleton(gridId, count) {
+        const grid = document.getElementById(gridId);
+        if (!grid) return;
+        grid.innerHTML = Array.from({ length: count || 8 }).map(function () {
+            return '<div class="col"><div class="card h-100 p-3">' +
+                   '<div class="skel skel-card mb-3"></div>' +
+                   '<div class="skel skel-line w80"></div>' +
+                   '<div class="skel skel-line w40"></div></div></div>';
+        }).join('');
+    }
+
+    // ---------------------------------------------------------------
+    // SAVE: cart persistence.
+    // A phone browser can be killed by the OS or refreshed by accident while
+    // a sale is being rung up. The cart is mirrored to localStorage and
+    // restored on the next visit, so the operator doesn't re-scan everything.
+    // ---------------------------------------------------------------
+    const CART_KEY = 'ksm_cart_v1';
+    const CART_MAX_AGE = 24 * 60 * 60 * 1000;
+
+    function saveCart() {
+        try { localStorage.setItem(CART_KEY, JSON.stringify({ t: Date.now(), cart: cart })); } catch (e) {}
+    }
+    function clearSavedCart() {
+        try { localStorage.removeItem(CART_KEY); } catch (e) {}
+    }
+    function restoreCart() {
+        try {
+            const raw = localStorage.getItem(CART_KEY);
+            if (!raw) return 0;
+            const parsed = JSON.parse(raw);
+            if (!parsed || !Array.isArray(parsed.cart) || Date.now() - parsed.t > CART_MAX_AGE) {
+                clearSavedCart();
+                return 0;
+            }
+            // Re-resolve each line against the current catalogue: prices may have
+            // changed, the product may have been deleted, or stock may be gone.
+            cart = parsed.cart.map(function (item) {
+                const product = allProducts.find(function (p) { return p.id === item.id; });
+                if (!product || product.stock <= 0) return null;
+                return Object.assign({}, product, {
+                    qty: Math.min(Number(item.qty) || 1, product.stock),
+                    isFoc: item.isFoc === true
+                });
+            }).filter(Boolean);
+            return cart.length;
+        } catch (e) {
+            cart = [];
+            return 0;
         }
     }
     // =========================================================
@@ -997,6 +1312,7 @@
     let currentUserRole = null;
     let currentUsername = '';
     let isProcessingScan = false; // ADD THIS: Prevents double-scanning
+    let coreDataReady = false;    // true once the catalogue has arrived from the server
 
     // Bootstrap Modal instances
     let confirmModal, addProductModal, addPurchaseModal, paymentModal, addNoteModal, scannerModal, cameraModal, lostStockModal, repairJobModal, expenseModal;
@@ -1106,8 +1422,10 @@
         
         loadView('dashboard');
         loadProductsTable();
-        loadSalesTable(1);
-        loadPaymentsTable(1);
+        // Sales and payments are no longer preloaded here - the Sales / Payments
+        // tabs fetch their own history the first time they are opened.
+        refreshPendingBadge();
+        flushOfflineQueue();
     }
 
     function logout() {
@@ -1120,42 +1438,63 @@
         showToast('Logged out successfully');
     }
 
+    // Only these blocks are needed to make the app usable. Everything else
+    // (sales, payments, purchases, repairs, expenses, notes) is fetched when
+    // the operator actually opens that tab - see loadView().
+    const CORE_SCOPES = ['products', 'categories', 'dashboard', 'invoice'];
+
+    /** Applies whichever blocks a data payload happens to contain. */
+    function paintFromData(data) {
+        if (!data) return;
+        if (data.products) { allProducts = data.products; coreDataReady = true; }
+        if (data.categories) allCategories = data.categories;
+        if (data.notes) allNotes = data.notes;
+        if (data.salesHistory) allSalesHistory = data.salesHistory;
+        if (data.paymentsHistory) allPaymentsHistory = data.paymentsHistory;
+        if (data.purchaseHistory) allPurchaseHistory = data.purchaseHistory;
+        if (data.lostStockHistory) allLostStockHistory = data.lostStockHistory;
+        if (data.repairJobs) allRepairJobs = data.repairJobs;
+        if (data.expenses) allExpenses = data.expenses;
+        if (data.invoiceNumber) currentInvoiceNumber = data.invoiceNumber;
+        updateProductDropdowns();
+        updateCategoryDatalist();
+    }
+
     function initializeApp() {
-        if (currentUserRole !== null) showLoading(); 
-        apiCall('getInitialData')
+        // Stale-while-revalidate: paint last session's data straight away so the
+        // shop can keep working, then swap in fresh data when the server replies.
+        const cached = readBootCache();
+        let painted = false;
+        if (cached) {
+            paintFromData(cached);
+            painted = true;
+            updateSyncStatus('syncing');
+        } else if (currentUserRole !== null) {
+            showLoading('Loading shop data...');
+        }
+
+        apiCall('getInitialData', { scopes: CORE_SCOPES }, { timeout: 45000 })
             .then(data => {
                 initializeUI(data);
-                if (currentUserRole !== null) hideLoading();
+                if (currentUserRole !== null || !painted) hideLoading();
                 updateSyncStatus('success', new Date().toLocaleTimeString());
             })
-            .catch(err => {   
-                showToast('Error loading initial data: ' + err.message, 'error');   
-                if (currentUserRole !== null) hideLoading();   
+            .catch(err => {
+                showToast('Error loading initial data: ' + err.message, 'error');
+                if (currentUserRole !== null || !painted) hideLoading();
                 updateSyncStatus('error');
             });
     }
 
     function initializeUI(data) {
-        allProducts = data.products || [];
-        allCategories = data.categories || [];
-        allNotes = data.notes || [];
-        allSalesHistory = data.salesHistory || [];
-        allPaymentsHistory = data.paymentsHistory || [];
-        allPurchaseHistory = data.purchaseHistory || [];
-        allLostStockHistory = data.lostStockHistory || [];
-        allRepairJobs = data.repairJobs || [];
-        allExpenses = data.expenses || [];
-        currentInvoiceNumber = data.invoiceNumber || 'INV-1001';
-        
+        paintFromData(data);
+        saveBootCache(data); // makes the next launch paint instantly
         if (currentUserRole) {
             const activeViewElement = document.querySelector('.view.active');
             if (!activeViewElement || activeViewElement.id === 'dashboard-view') {
                 loadView('dashboard', data.dashboardData);
             }
         }
-        
-        updateProductDropdowns();
-        updateCategoryDatalist();
     }
 
     // --- UI AND NAVIGATION ---
@@ -1289,20 +1628,63 @@
             case 'dashboard': if(data) loadDashboardData(data); else apiCall('getDashboardData').then(loadDashboardData); break;
             case 'pos': loadPosView(); break;
             case 'products': loadProductsTable(); break;
-            case 'purchases': 
-                loadPurchaseHistoryTable(1); 
-                loadLostStockTable(1);
-                break;
-            case 'repairs': loadRepairJobs(); break;
-            case 'expenses': loadExpenses(); break;
-            case 'sales': loadSalesTable(1); break;
-            case 'payments': loadPaymentsTable(1); break;
-            case 'reports': generateReport(); break;
-            case 'notes': loadNotes(); break;
+            case 'purchases': loadPurchasesView(); break;
+            case 'repairs': loadRepairsView(); break;
+            case 'expenses': loadExpensesView(); break;
+            case 'sales': loadSalesView(); break;
+            case 'payments': loadPaymentsView(); break;
+            case 'reports': loadReportsView(); break;
+            case 'notes': loadNotesView(); break;
             case 'logins': loadLoginsView(); break;
         }
         
         togglePosScrollTop();
+    }
+
+    // --- LAZY VIEWS ---
+    // Each of these renders immediately if its data is already cached (within
+    // 60s), otherwise it shows a skeleton and fills in once the sheet arrives.
+    // Previously every one of these sheets was downloaded on every page load.
+    function loadSalesView() {
+        loadHistory('sales', function (d) { allSalesHistory = d; loadSalesTable(1); },
+                    { skeleton: 'sales-table', cols: 10 });
+    }
+    function loadPaymentsView() {
+        loadHistory('payments', function (d) { allPaymentsHistory = d; loadPaymentsTable(1); },
+                    { skeleton: 'payments-table', cols: 9 });
+    }
+    function loadPurchasesView() {
+        loadHistory('purchases', function (d) { allPurchaseHistory = d; loadPurchaseHistoryTable(1); },
+                    { skeleton: 'purchase-history-table', cols: 6 });
+        loadHistory('lostStock', function (d) { allLostStockHistory = d; loadLostStockTable(1); },
+                    { skeleton: 'lost-stock-table', cols: 4 });
+    }
+    function loadRepairsView() {
+        loadHistory('repairs', function (d) { allRepairJobs = d; loadRepairJobs(); },
+                    { listPlaceholder: { id: 'repair-jobs-list', text: 'Loading repair jobs...' } });
+    }
+    function loadExpensesView() {
+        loadHistory('expenses', function (d) { allExpenses = d; loadExpenses(); },
+                    { listPlaceholder: { id: 'expenses-list', text: 'Loading expenses...' } });
+    }
+    function loadNotesView() {
+        loadHistory('notes', function (d) { allNotes = d; loadNotes(); },
+                    { listPlaceholder: { id: 'notes-container', text: 'Loading notes...' } });
+    }
+    async function loadReportsView() {
+        showLoading('Building report...');
+        try {
+            await Promise.all([
+                loadHistory('sales', function (d) { allSalesHistory = d; }),
+                loadHistory('payments', function (d) { allPaymentsHistory = d; }),
+                loadHistory('purchases', function (d) { allPurchaseHistory = d; }),
+                loadHistory('expenses', function (d) { allExpenses = d; }),
+                loadHistory('repairs', function (d) { allRepairJobs = d; })
+            ]);
+            generateReport();
+        } finally {
+            hideLoading();
+        }
     }
 
     // --- VIEW-SPECIFIC LOADERS ---
@@ -1363,8 +1745,21 @@
                </tr>`).join('');
     }
 
+    let cartRestored = false;
     function loadPosView() {
         document.getElementById('invoice-number').textContent = currentInvoiceNumber;
+
+        // Restore an unfinished sale from a previous session, but only once the
+        // catalogue is available (cart lines are re-resolved against live prices).
+        if (!cartRestored && allProducts.length) {
+            cartRestored = true;
+            const restored = restoreCart();
+            if (restored > 0) {
+                updateCartDisplay();
+                showToast('Restored ' + restored + ' unsaved item' + (restored === 1 ? '' : 's') + ' in your cart.');
+            }
+        }
+
         updatePosCategories();
         filterPosProducts();
     }
@@ -1392,6 +1787,9 @@
 
     function updateProductGrid(products) {
         const grid = document.getElementById('product-grid');
+        // Before the first server response "no products" is misleading - show
+        // placeholders so the grid doesn't flash empty on every load.
+        if (!products.length && !coreDataReady) { showGridSkeleton('product-grid', 8); return; }
         grid.innerHTML = products.length === 0 ? '<p class="col-12 text-center py-4">No products found</p>' : products.map(p => {
             let stockBadge = '';
             let cardClass = 'card pos-product-card h-100';
@@ -1544,53 +1942,20 @@
             });
     }
     function repairStatusClass(status) { return status === 'Completed' || status === 'Ready for Pickup' ? 'bg-success' : status === 'Cancelled' ? 'bg-dark' : status === 'Waiting Parts' ? 'bg-warning text-dark' : 'bg-primary'; }
-    function loadRepairJobs() { const term = (document.getElementById('repair-search')?.value || '').toLowerCase(); const jobs = allRepairJobs.filter(job => [job.ticketId,job.customerName,job.phone,job.device,job.issue,job.imeiSn].some(v => String(v || '').toLowerCase().includes(term))); const list = document.getElementById('repair-jobs-list'); list.innerHTML = jobs.length ? jobs.map(job => `<article class="repair-job-card"><div class="d-flex justify-content-between gap-3"><div class="d-flex gap-3"><div class="repair-icon"><ion-icon name="construct-outline"></ion-icon></div><div><div class="d-flex align-items-center gap-2 flex-wrap"><h5 class="mb-0 fw-bold">${job.device}</h5><span class="repair-ticket">${job.ticketId}</span>${(job.spareParts || []).some(part => part.isFoc) ? '<span class="foc-badge">FOC part</span>' : ''}</div><div class="small mt-1">Customer: <strong>${job.customerName}</strong> · ${job.phone}</div><span class="repair-time">Start: ${new Date(job.createdAt).toLocaleString()}</span>${job.completedAt ? `<span class="repair-time completed">Finish: ${new Date(job.completedAt).toLocaleString()}</span>` : ''}<div class="fst-italic small mt-2">Issue: ${job.issue}</div>${(job.spareParts || []).length ? `<div class="repair-meta mt-2">Parts: ${(job.spareParts || []).map(part => `${part.quantity || 1}× ${part.name || 'Part'}${part.isFoc ? ' (FOC)' : ''}`).join(', ')}</div>` : ''}${job.stockApplied ? '<span class="badge bg-info text-dark mt-2">Inventory deducted</span>' : ''}<div class="repair-meta mt-2">IMEI/SN: ${job.imeiSn || '—'} &nbsp; CONDITION: ${job.initialCondition || '—'}</div></div></div><div class="text-end d-flex flex-column align-items-end gap-2"><select class="form-select form-select-sm fw-bold ${job.status === 'Completed' ? 'text-success' : ''}" onchange="updateRepairStatus('${job.ticketId}', this.value)"><option ${job.status==='Received'?'selected':''}>Received</option><option ${job.status==='Diagnosing'?'selected':''}>Diagnosing</option><option ${job.status==='Waiting Parts'?'selected':''}>Waiting Parts</option><option ${job.status==='In Repair'?'selected':''}>In Repair</option><option ${job.status==='Ready for Pickup'?'selected':''}>Ready for Pickup</option><option ${job.status==='Completed'?'selected':''}>Completed</option><option ${job.status==='Cancelled'?'selected':''}>Cancelled</option></select><div class="repair-total">${formatMoney(job.total)}</div><button class="btn btn-sm btn-outline-secondary" onclick="editRepairJob('${job.ticketId}')"><ion-icon name="create-outline"></ion-icon> Edit</button></div></div></article>`).join('') : '<div class="text-center text-muted p-5">No repair jobs found.</div>'; }
-    function escapeRepairHtml(value) { return String(value ?? '').replace(/[&<>'"]/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' })[character]); }
-    function repairProductOptions(selectedId) {
-        const products = [...allProducts].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
-        return `<option value="">Manual / non-inventory part</option>${products.map(product => `<option value="${escapeRepairHtml(product.id)}" ${String(product.id) === String(selectedId || '') ? 'selected' : ''}>${escapeRepairHtml(product.name)} (stock: ${Number(product.stock) || 0})</option>`).join('')}`;
-    }
-    function selectRepairProduct(index, productId) {
-        const part = repairParts[index];
-        if (!part) return;
-        const product = allProducts.find(item => String(item.id) === String(productId));
-        if (!product) {
-            part.productId = '';
-            return renderRepairParts();
-        }
-        part.productId = product.id;
-        part.name = product.name || '';
-        part.cost = Number(product.buyPrice) || 0;
-        part.price = Number(product.sellPrice) || 0;
-        part.quantity = Math.max(1, Number(part.quantity) || 1);
-        renderRepairParts();
-    }
+    function loadRepairJobs() { const term = (document.getElementById('repair-search')?.value || '').toLowerCase(); const jobs = allRepairJobs.filter(job => [job.ticketId,job.customerName,job.phone,job.device,job.issue,job.imeiSn].some(v => String(v || '').toLowerCase().includes(term))); const list = document.getElementById('repair-jobs-list'); list.innerHTML = jobs.length ? jobs.map(job => `<article class="repair-job-card"><div class="d-flex justify-content-between gap-3"><div class="d-flex gap-3"><div class="repair-icon"><ion-icon name="construct-outline"></ion-icon></div><div><div class="d-flex align-items-center gap-2 flex-wrap"><h5 class="mb-0 fw-bold">${job.device}</h5><span class="repair-ticket">${job.ticketId}</span>${(job.spareParts || []).some(part => part.isFoc) ? '<span class="foc-badge">FOC part</span>' : ''}</div><div class="small mt-1">Customer: <strong>${job.customerName}</strong> · ${job.phone}</div><span class="repair-time">Start: ${new Date(job.createdAt).toLocaleString()}</span>${job.completedAt ? `<span class="repair-time completed">Finish: ${new Date(job.completedAt).toLocaleString()}</span>` : ''}<div class="fst-italic small mt-2">Issue: ${job.issue}</div><div class="repair-meta mt-2">IMEI/SN: ${job.imeiSn || '—'} &nbsp; CONDITION: ${job.initialCondition || '—'}</div></div></div><div class="text-end d-flex flex-column align-items-end gap-2"><select class="form-select form-select-sm fw-bold ${job.status === 'Completed' ? 'text-success' : ''}" onchange="updateRepairStatus('${job.ticketId}', this.value)"><option ${job.status==='Received'?'selected':''}>Received</option><option ${job.status==='Diagnosing'?'selected':''}>Diagnosing</option><option ${job.status==='Waiting Parts'?'selected':''}>Waiting Parts</option><option ${job.status==='In Repair'?'selected':''}>In Repair</option><option ${job.status==='Ready for Pickup'?'selected':''}>Ready for Pickup</option><option ${job.status==='Completed'?'selected':''}>Completed</option><option ${job.status==='Cancelled'?'selected':''}>Cancelled</option></select><div class="repair-total">${formatMoney(job.total)}</div><button class="btn btn-sm btn-outline-secondary" onclick="editRepairJob('${job.ticketId}')"><ion-icon name="create-outline"></ion-icon> Edit</button></div></div></article>`).join('') : '<div class="text-center text-muted p-5">No repair jobs found.</div>'; }
     function renderRepairParts() {
         const list = document.getElementById('repair-parts-list');
-        list.innerHTML = repairParts.map((part,index) => {
-            const linkedProduct = part.productId ? allProducts.find(item => String(item.id) === String(part.productId)) : null;
-            const stockText = linkedProduct ? `Inventory stock: ${Number(linkedProduct.stock) || 0}${part.quantity > Number(linkedProduct.stock) ? ' — not enough to complete' : ''}` : 'Manual part: not linked to inventory';
-            return `<div class="parts-row row g-2 align-items-center mb-2">
-                <div class="col-12 col-md-4"><label class="form-label small mb-1">Inventory product</label><select class="form-select form-select-sm" onchange="selectRepairProduct(${index},this.value)">${repairProductOptions(part.productId)}</select></div>
-                <div class="col-8 col-md-3"><label class="form-label small mb-1">Part name</label><input class="form-control form-control-sm" placeholder="Manual part name" value="${escapeRepairHtml(part.name || '')}" ${part.productId ? 'readonly' : ''} oninput="repairParts[${index}].name=this.value"></div>
-                <div class="col-4 col-md-1"><label class="form-label small mb-1">Qty</label><input class="form-control form-control-sm" type="number" min="1" step="1" value="${Math.max(1, Number(part.quantity) || 1)}" oninput="repairParts[${index}].quantity=Math.max(1,Math.floor(Number(this.value)||1));renderRepairParts()"></div>
-                <div class="col-6 col-md-2"><label class="form-label small mb-1">Unit cost</label><input class="form-control form-control-sm" type="number" min="0" step="0.01" value="${Number(part.cost) || ''}" ${part.productId ? 'readonly' : ''} oninput="repairParts[${index}].cost=this.value;recalculateRepairTotal()"></div>
-                <div class="col-6 col-md-2"><label class="form-label small mb-1">Unit charge</label><input class="form-control form-control-sm" type="number" min="0" step="0.01" value="${Number(part.price) || ''}" oninput="repairParts[${index}].price=this.value;recalculateRepairTotal()"></div>
-                <div class="col-8 col-md-3"><small class="${linkedProduct && part.quantity > Number(linkedProduct.stock) ? 'text-danger fw-semibold' : 'text-muted'}">${stockText}</small></div>
-                <div class="col-3 col-md-2"><button type="button" class="btn btn-sm w-100 ${part.isFoc ? 'btn-warning' : 'btn-outline-warning'}" onclick="toggleRepairPartFoc(${index})">${part.isFoc ? 'FOC / Free' : 'Mark FOC'}</button></div>
-                <div class="col-1"><button type="button" class="btn btn-sm btn-outline-danger w-100" onclick="removeRepairPart(${index})"><ion-icon name="trash-outline"></ion-icon></button></div>
-            </div>`;
-        }).join('');
+        list.innerHTML = repairParts.map((part,index) => `<div class="parts-row row g-2 align-items-center mb-2"><div class="col-12 col-md-3"><input class="form-control form-control-sm" placeholder="Part name" value="${part.name || ''}" oninput="repairParts[${index}].name=this.value"></div><div class="col-4 col-md-2"><input class="form-control form-control-sm" type="number" min="0" step="0.01" placeholder="Cost" value="${part.cost || ''}" oninput="repairParts[${index}].cost=this.value;recalculateRepairTotal()"></div><div class="col-4 col-md-2"><input class="form-control form-control-sm" type="number" min="0" step="0.01" placeholder="Charge" value="${part.price || ''}" oninput="repairParts[${index}].price=this.value;recalculateRepairTotal()"></div><div class="col-3 col-md-3"><button type="button" class="btn btn-sm w-100 ${part.isFoc ? 'btn-warning' : 'btn-outline-warning'}" onclick="toggleRepairPartFoc(${index})">${part.isFoc ? 'FOC / Free' : 'Mark FOC'}</button></div><div class="col-1 col-md-2"><button type="button" class="btn btn-sm btn-outline-danger w-100" onclick="removeRepairPart(${index})"><ion-icon name="trash-outline"></ion-icon></button></div></div>`).join('');
         recalculateRepairTotal();
     }
-    function addRepairPart() { repairParts.push({name:'',productId:'',quantity:1,cost:0,price:0,isFoc:false}); renderRepairParts(); }
+    function addRepairPart() { repairParts.push({name:'',cost:0,price:0,isFoc:false}); renderRepairParts(); }
     function removeRepairPart(index) { repairParts.splice(index,1); renderRepairParts(); }
     function toggleRepairPartFoc(index) { if (!repairParts[index]) return; repairParts[index].isFoc = !repairParts[index].isFoc; renderRepairParts(); }
-    function recalculateRepairTotal() { const fee=Number(document.getElementById('repair-service-fee')?.value)||0; const cost=repairParts.reduce((s,p)=>s+(Number(p.cost)||0)*Math.max(1,Number(p.quantity)||1),0); const charges=repairParts.reduce((s,p)=>s+(p.isFoc ? 0 : (Number(p.price)||0)*Math.max(1,Number(p.quantity)||1)),0); document.getElementById('repair-parts-cost').value=cost; document.getElementById('repair-total').value=fee+charges; }
+    function recalculateRepairTotal() { const fee=Number(document.getElementById('repair-service-fee')?.value)||0; const cost=repairParts.reduce((s,p)=>s+(Number(p.cost)||0),0); const charges=repairParts.reduce((s,p)=>s+(p.isFoc ? 0 : (Number(p.price)||0)),0); document.getElementById('repair-parts-cost').value=cost; document.getElementById('repair-total').value=fee+charges; }
     function showRepairJobModal() { editingRepairTicket=''; repairParts=[]; document.getElementById('repair-job-form').reset(); document.getElementById('repair-modal-title').textContent='New Repair Job'; document.getElementById('repair-ticket-preview').textContent='A ticket ID will be created automatically'; document.getElementById('repair-service-fee').value=0; renderRepairParts(); repairJobModal.show(); }
-    function editRepairJob(ticketId) { const job=allRepairJobs.find(j=>j.ticketId===ticketId); if(!job)return; editingRepairTicket=ticketId; document.getElementById('repair-modal-title').textContent='Edit Repair Job'; document.getElementById('repair-ticket-preview').textContent=ticketId; document.getElementById('repair-customer-name').value=job.customerName||''; document.getElementById('repair-phone').value=job.phone||''; document.getElementById('repair-device').value=job.device||''; document.getElementById('repair-imei').value=job.imeiSn||''; document.getElementById('repair-issue').value=job.issue||''; document.getElementById('repair-condition').value=job.initialCondition||''; document.getElementById('repair-status').value=job.status||'Received'; document.getElementById('repair-service-fee').value=job.serviceFee ?? job.fee ?? 0; document.getElementById('repair-remark').value=job.remark||''; repairParts=Array.isArray(job.spareParts)?job.spareParts.map(part=>({...part,quantity:Math.max(1,Number(part.quantity)||1),isFoc:part.isFoc===true})):[]; renderRepairParts(); repairJobModal.show(); }
-    function saveRepairJob() { const job={ticketId:editingRepairTicket,customerName:document.getElementById('repair-customer-name').value.trim(),phone:document.getElementById('repair-phone').value.trim(),device:document.getElementById('repair-device').value.trim(),issue:document.getElementById('repair-issue').value.trim(),imeiSn:document.getElementById('repair-imei').value.trim(),initialCondition:document.getElementById('repair-condition').value.trim(),status:document.getElementById('repair-status').value,serviceFee:parseFloat(document.getElementById('repair-service-fee').value)||0,spareParts:repairParts,remark:document.getElementById('repair-remark').value.trim(),createdBy:currentUsername||'Unknown'}; if(!job.customerName||!job.phone||!job.device||!job.issue)return showToast('Please complete the required repair fields.','error'); showLoading(); apiCall('saveRepairJob',job).then(r=>{allRepairJobs=r.repairJobs||[];if(r.products)allProducts=r.products;loadRepairJobs();repairJobModal.hide();showToast(r.status);hideLoading();}).catch(e=>{showToast('Could not save repair: '+e.message,'error');hideLoading();}); }
-    function updateRepairStatus(ticketId,status) { showLoading(); apiCall('updateRepairStatus',{ticketId,status}).then(r=>{allRepairJobs=r.repairJobs||[];if(r.products)allProducts=r.products;loadRepairJobs();showToast(r.status);hideLoading();}).catch(e=>{showToast('Could not update repair: '+e.message,'error');hideLoading();}); }
+    function editRepairJob(ticketId) { const job=allRepairJobs.find(j=>j.ticketId===ticketId); if(!job)return; editingRepairTicket=ticketId; document.getElementById('repair-modal-title').textContent='Edit Repair Job'; document.getElementById('repair-ticket-preview').textContent=ticketId; document.getElementById('repair-customer-name').value=job.customerName||''; document.getElementById('repair-phone').value=job.phone||''; document.getElementById('repair-device').value=job.device||''; document.getElementById('repair-imei').value=job.imeiSn||''; document.getElementById('repair-issue').value=job.issue||''; document.getElementById('repair-condition').value=job.initialCondition||''; document.getElementById('repair-status').value=job.status||'Received'; document.getElementById('repair-service-fee').value=job.serviceFee ?? job.fee ?? 0; document.getElementById('repair-remark').value=job.remark||''; repairParts=Array.isArray(job.spareParts)?job.spareParts.map(p=>({...p,isFoc:p.isFoc===true})):[]; renderRepairParts(); repairJobModal.show(); }
+    function saveRepairJob() { const job={ticketId:editingRepairTicket,customerName:document.getElementById('repair-customer-name').value.trim(),phone:document.getElementById('repair-phone').value.trim(),device:document.getElementById('repair-device').value.trim(),issue:document.getElementById('repair-issue').value.trim(),imeiSn:document.getElementById('repair-imei').value.trim(),initialCondition:document.getElementById('repair-condition').value.trim(),status:document.getElementById('repair-status').value,serviceFee:parseFloat(document.getElementById('repair-service-fee').value)||0,spareParts:repairParts,remark:document.getElementById('repair-remark').value.trim(),createdBy:currentUsername||'Unknown'}; if(!job.customerName||!job.phone||!job.device||!job.issue)return showToast('Please complete the required repair fields.','error'); showLoading(); apiCall('saveRepairJob',job).then(r=>{allRepairJobs=r.repairJobs||[];loadRepairJobs();repairJobModal.hide();showToast(r.status);hideLoading();}).catch(e=>{showToast('Could not save repair: '+e.message,'error');hideLoading();}); }
+    function updateRepairStatus(ticketId,status) { showLoading(); apiCall('updateRepairStatus',{ticketId,status}).then(r=>{allRepairJobs=r.repairJobs||[];loadRepairJobs();showToast(r.status);hideLoading();}).catch(e=>{showToast('Could not update repair: '+e.message,'error');hideLoading();}); }
 
     function loadSalesTable(page = 1) {
         const dateFilter = document.getElementById('sales-date-filter').value;
@@ -2012,10 +2377,28 @@
             discountAmount: discountAmount
         };
 
-        showLoading();
+        showLoading('Saving sale...');
         
-        apiCall('processSale', saleData)
+        // allowQueue: if the connection drops mid-sale the write is stored on the
+        // device and replayed automatically, instead of losing the transaction.
+        apiCall('processSale', saleData, { allowQueue: true })
             .then(response => {
+                invalidateHistoryCache();
+
+                if (response && response.__queued) {
+                    cart = [];
+                    updateCartDisplay();
+                    clearSavedCart();
+                    paymentModal.hide();
+                    hideLoading();
+                    showToast('Saved offline - will sync automatically.');
+                    if (shouldPrint) {
+                        document.getElementById('print-receipt-container').innerHTML = generateReceiptHTML(saleData, received, received - total);
+                        setTimeout(() => { window.print(); }, 500);
+                    }
+                    return;
+                }
+
                 allProducts = response.products;
                 currentInvoiceNumber = response.invoiceNumber;
                 
@@ -2198,6 +2581,7 @@
     function updateCartDisplay() {
         const cartContainer = document.getElementById('cart-items');
         cartContainer.innerHTML = !cart.length ? '<div class="text-center text-muted p-4"><ion-icon name="cart-outline" style="font-size:3rem;"></ion-icon><p>Cart is empty</p></div>' : cart.map((item, index) => `<div class="cart-item d-flex justify-content-between align-items-center border-bottom py-2"><img src="${item.imageUrl || 'https://placehold.co/50x50/EEE/333?text=N/A'}" class="product-img-thumb me-2" onerror="this.onerror=null;this.src='https://placehold.co/50x50/EEE/333?text=N/A';"><div class="flex-grow-1 overflow-hidden"><h6 class="mb-0 small text-truncate" title="${item.name}">${item.name} ${item.isFoc ? '<span class="foc-badge">FOC</span>' : ''}</h6><small class="${item.isFoc ? 'text-danger' : 'text-primary'} fw-bold">${item.isFoc ? 'Free / customer pays 0' : formatNumber(item.sellPrice)}</small></div><div class="d-flex align-items-center"><button class="btn btn-sm ${item.isFoc ? 'btn-warning' : 'btn-outline-warning'} px-2 me-1" onclick="toggleCartItemFoc(${index})" title="Toggle FOC">FOC</button><button class="btn btn-sm btn-outline-secondary px-2" onclick="updateCartItemQty(${index},${item.qty - 1})">-</button><input type="number" class="form-control form-control-sm mx-1 text-center p-0" style="width:40px;" value="${item.qty}" onchange="updateCartItemQty(${index},this.value)"><button class="btn btn-sm btn-outline-secondary px-2" onclick="updateCartItemQty(${index},${item.qty + 1})">+</button><button class="btn btn-sm btn-outline-danger ms-2 px-2" onclick="removeCartItem(${index})"><ion-icon name="trash-outline" class="m-0"></ion-icon></button></div></div>`).join('');
+        saveCart();
         updateCartTotals();
     }
     function updateCartTotals(discountType) {
@@ -2233,6 +2617,7 @@
         if(cart.length === 0) return;
         showConfirmModal('Are you sure you want to clear the cart?', () => {
             cart = [];
+            clearSavedCart();
             document.getElementById('discount').value = '';
             document.getElementById('discount-amount').value = '';
             updateCartDisplay();
@@ -2437,15 +2822,35 @@
         container.innerHTML = paginationHtml;
     }
     
-    function showLoading() { 
-        const spinner = document.createElement('div');
-        spinner.id = 'loading-spinner';
-        spinner.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background-color:rgba(255,255,255,0.7);z-index:9999;display:flex;align-items:center;justify-content:center;';
-        spinner.innerHTML = '<div class="spinner-border text-primary" role="status" style="width:3rem;height:3rem;"><span class="visually-hidden">Loading...</span></div>';
-        document.body.appendChild(spinner);
+    // Reference counted: several actions used to call showLoading() while another
+    // request was already loading, and the first hideLoading() wiped the overlay
+    // early, leaving the screen looking frozen. A watchdog guarantees the overlay
+    // can never get stuck permanently, even if a pair is left unbalanced.
+    let loadingDepth = 0;
+    let loadingWatchdog = null;
+
+    function showLoading(message) {
+        loadingDepth++;
+        let spinner = document.getElementById('loading-spinner');
+        if (!spinner) {
+            spinner = document.createElement('div');
+            spinner.id = 'loading-spinner';
+            spinner.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background-color:rgba(248,249,250,0.72);z-index:9999;display:flex;align-items:center;justify-content:center;';
+            document.body.appendChild(spinner);
+        }
+        spinner.innerHTML = '<div class="loading-box">' +
+            '<div class="spinner-border text-primary" role="status" style="width:2.6rem;height:2.6rem;"><span class="visually-hidden">Loading...</span></div>' +
+            (message ? '<div class="loading-label">' + escapeHtml(message) + '</div>' : '') +
+            '</div>';
+
+        clearTimeout(loadingWatchdog);
+        loadingWatchdog = setTimeout(function () { loadingDepth = 0; hideLoading(); }, 30000);
     }
-    
-    function hideLoading() { 
+
+    function hideLoading() {
+        loadingDepth = Math.max(0, loadingDepth - 1);
+        if (loadingDepth > 0) return;
+        clearTimeout(loadingWatchdog);
         const spinner = document.getElementById('loading-spinner');
         if (spinner) spinner.remove();
     }
@@ -2527,21 +2932,17 @@
         isSyncing = true;
         updateSyncStatus('syncing');
         
-        apiCall('getInitialData')
+        // Only re-pull the small core blocks; each history tab refetches its own
+        // data when reopened, so a background sync stays cheap.
+        apiCall('getInitialData', { scopes: CORE_SCOPES }, { timeout: 45000 })
             .then(data => {
-                allProducts = data.products || [];
-                allCategories = data.categories || [];
-                allNotes = data.notes || [];
-                allSalesHistory = data.salesHistory || [];
-                allPaymentsHistory = data.paymentsHistory || [];
-                allPurchaseHistory = data.purchaseHistory || [];
-                allLostStockHistory = data.lostStockHistory || [];
-        allRepairJobs = data.repairJobs || [];
-        allExpenses = data.expenses || [];
-                
+                paintFromData(data);
+                saveBootCache(data);
+                invalidateHistoryCache();
+
                 updateSyncStatus('success', new Date().toLocaleTimeString());
                 isSyncing = false;
-                
+
                 refreshCurrentView();
             })
             .catch(err => {   
@@ -2562,14 +2963,13 @@
                 break;
             case 'pos': loadPosView(); break;
             case 'products': loadProductsTable(); break;
-            case 'purchases': 
-                loadPurchaseHistoryTable(1); 
-                loadLostStockTable(1);
-                break;
-            case 'sales': loadSalesTable(1); break;
-            case 'payments': loadPaymentsTable(1); break;
-            case 'reports': generateReport(); break;
-            case 'notes': loadNotes(); break;
+            case 'purchases': loadPurchasesView(); break;
+            case 'repairs': loadRepairsView(); break;
+            case 'expenses': loadExpensesView(); break;
+            case 'sales': loadSalesView(); break;
+            case 'payments': loadPaymentsView(); break;
+            case 'reports': loadReportsView(); break;
+            case 'notes': loadNotesView(); break;
             case 'logins': loadLoginsView(); break;
         }
     }
