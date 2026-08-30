@@ -188,61 +188,6 @@
 
         /* Hides admin elements for workers */
         body.role-worker .admin-only { display: none !important; }
-
-        /* ===========================================================
-           PERFORMANCE + SMOOTHNESS PASS
-           =========================================================== */
-        :root { --ease: cubic-bezier(.22,.61,.36,1); }
-
-        /* Views rise slightly instead of just fading - reads as smoother */
-        .view { animation: viewIn .26s var(--ease) both; }
-        @keyframes viewIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-
-        /* Loading overlay: label + soft backdrop so it feels intentional */
-        .loading-box { display: flex; flex-direction: column; align-items: center; gap: .65rem; }
-        .loading-label { font-size: .8rem; font-weight: 600; color: #6c757d; letter-spacing: .02em; }
-
-        /* Skeleton placeholders - show structure instantly while data loads */
-        .skel {
-            background: linear-gradient(90deg, #e9ecef 25%, #f4f6f8 37%, #e9ecef 63%);
-            background-size: 400% 100%;
-            animation: skel 1.25s ease-in-out infinite;
-            border-radius: 6px;
-        }
-        @keyframes skel { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
-        .skel-card { height: 100%; min-height: 235px; }
-        .skel-line { height: 12px; margin-bottom: 9px; }
-        .skel-line.w40 { width: 40%; } .skel-line.w60 { width: 60%; } .skel-line.w80 { width: 80%; }
-        .skel-thumb { width: 50px; height: 50px; flex: 0 0 50px; }
-
-        /* Images fade in rather than popping in mid-layout */
-        .product-img-thumb, .pos-product-img, .card-img-top { background: #eef0f2; }
-
-        /* Touch feedback: cards respond immediately to a tap */
-        @media (hover: none) {
-            .pos-product-card:active { transform: scale(.97); }
-            .nav-item:active { opacity: .7; }
-        }
-
-        /* Sticky headers inside the scrolling tables */
-        .scrollable-table-container { overscroll-behavior: contain; }
-        .scrollable-table-container thead th { position: sticky; top: 0; z-index: 2; }
-
-        /* Slim scrollbars */
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-thumb { background: rgba(0,0,0,.22); border-radius: 8px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-
-        /* "Saved offline / pending sync" indicator */
-        #pending-badge { font-size: .7rem; font-weight: 700; cursor: default; }
-
-        /* Respect the OS "reduce motion" setting */
-        @media (prefers-reduced-motion: reduce) {
-            .view { animation: none; }
-            .skel { animation: none; }
-            .navigation, .main, .pos-product-card { transition: none; }
-            .pos-product-card:hover { transform: none; }
-        }
     </style>
 </head>
 <body class="logged-out">
@@ -350,7 +295,6 @@
                 <div id="sync-status" class="small text-muted d-none d-md-block">
                     <span class="dot success"></span><span id="sync-status-text">Standby</span>
                 </div>
-                <span id="pending-badge" class="badge bg-warning text-dark d-none" title="Saved on this device, waiting to sync to the server">Offline: 0</span>
                 <div class="fw-bold text-primary" id="clock">--:--:--</div>
                 <button class="btn btn-sm btn-outline-primary" onclick="syncData()" title="Sync Data">
                     <ion-icon name="sync-outline"></ion-icon>
@@ -1013,282 +957,23 @@
     // Replace this string with your published Web App URL from Google Apps Script!
     const API_URL = "https://script.google.com/macros/s/AKfycbwakjY5Q_MJkGE9E1z655trBuabkUCjXBovG6MvMFzH0AIf85uc9Fh-oMoy-eOaLo-ksg/exec"; 
 
-    async function rawApiCall(actionName, payloadData, timeoutMs) {
-        const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    /**
+     * Replaces google.script.run by sending a fetch POST request to Google Apps Script
+     */
+    async function apiCall(actionName, payloadData = {}) {
         try {
             const response = await fetch(API_URL, {
                 method: "POST",
                 // Using text/plain prevents CORS preflight OPTIONS errors in Apps Script
                 headers: { "Content-Type": "text/plain;charset=utf-8" },
-                body: JSON.stringify({ action: actionName, payload: payloadData }),
-                signal: controller ? controller.signal : undefined
+                body: JSON.stringify({ action: actionName, payload: payloadData })
             });
             const result = await response.json();
-            if (!result.success) throw new Error(result.error || 'Unknown server error');
+            if (!result.success) throw new Error(result.error);
             return result.data;
-        } finally {
-            if (timer) clearTimeout(timer);
-        }
-    }
-
-    /**
-     * Replaces google.script.run by sending a fetch POST request to Google Apps Script.
-     *
-     * opts.allowQueue - when the device is offline, store the write in localStorage
-     *   and resolve with { __queued: true } rather than throwing, so a sale is never
-     *   lost to a dropped connection. flushOfflineQueue() replays it automatically.
-     * opts.timeout    - ms before the request is aborted (default 30s)
-     */
-    async function apiCall(actionName, payloadData = {}, opts = {}) {
-        let lastError;
-        for (let attempt = 0; attempt < 2; attempt++) {
-            try {
-                return await rawApiCall(actionName, payloadData, opts.timeout || 30000);
-            } catch (error) {
-                lastError = error;
-                // Retry transient transport failures only - never a server-side error,
-                // and never a timeout (retrying a slow request just doubles the load).
-                const isTransient = error.name === 'TypeError' || error.message === 'Failed to fetch';
-                if (!isTransient || attempt === 1) break;
-                await new Promise(resolve => setTimeout(resolve, 400));
-            }
-        }
-        if (opts.allowQueue && isOfflineError(lastError)) {
-            enqueueAction(actionName, payloadData);
-            return { __queued: true };
-        }
-        console.error("API Error:", lastError);
-        throw lastError;
-    }
-
-    function isOfflineError(error) {
-        if (!error) return false;
-        if (navigator.onLine === false) return true;
-        return error.name === 'TypeError' || error.message === 'Failed to fetch' || error.name === 'AbortError';
-    }
-
-    // ---------------------------------------------------------------
-    // SAVE: offline write queue.
-    // A shop's connection drops at the worst possible moment. Writes made
-    // with { allowQueue: true } are kept on the device and replayed once the
-    // connection is back, so nothing has to be re-typed.
-    // ---------------------------------------------------------------
-    const OFFLINE_QUEUE_KEY = 'ksm_offline_queue_v1';
-
-    function getOfflineQueue() {
-        try { return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY)) || []; } catch (e) { return []; }
-    }
-    function setOfflineQueue(queue) {
-        try { localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue)); } catch (e) {}
-        refreshPendingBadge(queue.length);
-    }
-    function enqueueAction(action, payload) {
-        const queue = getOfflineQueue();
-        queue.push({
-            id: 'q' + Date.now() + Math.random().toString(36).slice(2, 7),
-            action: action, payload: payload, at: new Date().toISOString()
-        });
-        setOfflineQueue(queue);
-    }
-    function refreshPendingBadge(count) {
-        const badge = document.getElementById('pending-badge');
-        if (!badge) return;
-        const n = (typeof count === 'number') ? count : getOfflineQueue().length;
-        badge.classList.toggle('d-none', n === 0);
-        badge.textContent = 'Offline: ' + n;
-    }
-
-    let queueFlushRunning = false;
-    async function flushOfflineQueue() {
-        if (queueFlushRunning || navigator.onLine === false) return;
-        const queue = getOfflineQueue();
-        if (!queue.length) return;
-        queueFlushRunning = true;
-        try {
-            for (let i = 0; i < queue.length; i++) {
-                try {
-                    await rawApiCall(queue[i].action, queue[i].payload, 30000);
-                } catch (e) {
-                    setOfflineQueue(queue.slice(i)); // keep this and the rest for later
-                    return;
-                }
-            }
-            setOfflineQueue([]);
-            showToast('Offline changes synced to the server.');
-            invalidateHistoryCache();
-            syncData();
-        } finally {
-            queueFlushRunning = false;
-        }
-    }
-    window.addEventListener('online', flushOfflineQueue);
-
-    // ---------------------------------------------------------------
-    // FAST LOADING: boot cache + lazy history.
-    // The app used to download every sale, payment, purchase, repair and
-    // expense row before it would show a single product. Now it loads only
-    // what the first screen needs, paints instantly from last session's
-    // cached copy, and pulls each history tab on demand.
-    // ---------------------------------------------------------------
-    const BOOT_CACHE_KEY = 'ksm_boot_cache_v1';
-    const BOOT_CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
-
-    function saveBootCache(data) {
-        try { localStorage.setItem(BOOT_CACHE_KEY, JSON.stringify({ t: Date.now(), data: data })); } catch (e) {}
-    }
-    function readBootCache() {
-        try {
-            const raw = localStorage.getItem(BOOT_CACHE_KEY);
-            if (!raw) return null;
-            const parsed = JSON.parse(raw);
-            if (!parsed || !parsed.data || Date.now() - parsed.t > BOOT_CACHE_MAX_AGE) return null;
-            return parsed.data;
-        } catch (e) { return null; }
-    }
-
-    const HISTORY_TTL = 60 * 1000;
-    let historyCache = {};
-    function invalidateHistoryCache(name) {
-        if (name && name !== 'all') delete historyCache[name];
-        else historyCache = {};
-    }
-
-    /**
-     * Fetches one history sheet on demand and hands it to `apply`.
-     * Results are reused for 60s so flipping between tabs feels instant.
-     */
-    let historyInFlight = {};
-
-    async function loadHistory(name, apply, opts) {
-        opts = opts || {};
-        const showPlaceholder = function (empty) {
-            if (opts.skeleton) showTableSkeleton(opts.skeleton, opts.cols || 6, empty ? 0 : 5);
-            if (opts.listPlaceholder) {
-                const el = document.getElementById(opts.listPlaceholder.id);
-                if (el) {
-                    el.innerHTML = empty
-                        ? '<div class="text-center text-muted p-5">Could not load data.</div>'
-                        : '<div class="text-center text-muted p-5">' + escapeHtml(opts.listPlaceholder.text) + '</div>';
-                }
-            }
-        };
-
-        const cached = historyCache[name];
-        if (cached && Date.now() - cached.t < HISTORY_TTL) { apply(cached.data); return cached.data; }
-
-        // Collapse duplicate requests: opening two tabs that need the same
-        // sheet shouldn't download it twice.
-        if (historyInFlight[name]) {
-            const data = await historyInFlight[name];
-            apply(data);
-            return data;
-        }
-
-        showPlaceholder(false);
-        const request = apiCall('getHistory', { sheet: name })
-            .then(function (data) {
-                const list = data || [];
-                historyCache[name] = { data: list, t: Date.now() };
-                return list;
-            });
-
-        historyInFlight[name] = request;
-        try {
-            const list = await request;
-            apply(list);
-            return list;
-        } catch (err) {
-            showPlaceholder(true);
-            showToast('Could not load ' + name + ': ' + err.message, 'error');
-            return null;
-        } finally {
-            delete historyInFlight[name];
-        }
-    }
-
-    // ---------------------------------------------------------------
-    // Small shared helpers
-    // ---------------------------------------------------------------
-
-    /** Escapes user-supplied text before it is injected via innerHTML. */
-    function escapeHtml(value) {
-        if (value === null || value === undefined) return '';
-        return String(value)
-            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    }
-
-    /** Delays a handler so typing doesn't rebuild a whole grid per keystroke. */
-    function debounce(fn, wait) {
-        let timer;
-        return function () {
-            const args = arguments, self = this;
-            clearTimeout(timer);
-            timer = setTimeout(function () { fn.apply(self, args); }, wait || 180);
-        };
-    }
-
-    function showTableSkeleton(tableId, cols, rows) {
-        const body = document.getElementById(tableId);
-        if (!body) return;
-        if (!rows) { body.innerHTML = '<tr><td colspan="' + cols + '" class="text-center py-4">Could not load data.</td></tr>'; return; }
-        body.innerHTML = Array.from({ length: rows }).map(function () {
-            return '<tr>' + Array.from({ length: cols }).map(function () {
-                return '<td><div class="skel skel-line"></div></td>';
-            }).join('') + '</tr>';
-        }).join('');
-    }
-
-    function showGridSkeleton(gridId, count) {
-        const grid = document.getElementById(gridId);
-        if (!grid) return;
-        grid.innerHTML = Array.from({ length: count || 8 }).map(function () {
-            return '<div class="col"><div class="card h-100 p-3">' +
-                   '<div class="skel skel-card mb-3"></div>' +
-                   '<div class="skel skel-line w80"></div>' +
-                   '<div class="skel skel-line w40"></div></div></div>';
-        }).join('');
-    }
-
-    // ---------------------------------------------------------------
-    // SAVE: cart persistence.
-    // A phone browser can be killed by the OS or refreshed by accident while
-    // a sale is being rung up. The cart is mirrored to localStorage and
-    // restored on the next visit, so the operator doesn't re-scan everything.
-    // ---------------------------------------------------------------
-    const CART_KEY = 'ksm_cart_v1';
-    const CART_MAX_AGE = 24 * 60 * 60 * 1000;
-
-    function saveCart() {
-        try { localStorage.setItem(CART_KEY, JSON.stringify({ t: Date.now(), cart: cart })); } catch (e) {}
-    }
-    function clearSavedCart() {
-        try { localStorage.removeItem(CART_KEY); } catch (e) {}
-    }
-    function restoreCart() {
-        try {
-            const raw = localStorage.getItem(CART_KEY);
-            if (!raw) return 0;
-            const parsed = JSON.parse(raw);
-            if (!parsed || !Array.isArray(parsed.cart) || Date.now() - parsed.t > CART_MAX_AGE) {
-                clearSavedCart();
-                return 0;
-            }
-            // Re-resolve each line against the current catalogue: prices may have
-            // changed, the product may have been deleted, or stock may be gone.
-            cart = parsed.cart.map(function (item) {
-                const product = allProducts.find(function (p) { return p.id === item.id; });
-                if (!product || product.stock <= 0) return null;
-                return Object.assign({}, product, {
-                    qty: Math.min(Number(item.qty) || 1, product.stock),
-                    isFoc: item.isFoc === true
-                });
-            }).filter(Boolean);
-            return cart.length;
-        } catch (e) {
-            cart = [];
-            return 0;
+        } catch (error) {
+            console.error("API Error:", error);
+            throw error;
         }
     }
     // =========================================================
@@ -1312,7 +997,6 @@
     let currentUserRole = null;
     let currentUsername = '';
     let isProcessingScan = false; // ADD THIS: Prevents double-scanning
-    let coreDataReady = false;    // true once the catalogue has arrived from the server
 
     // Bootstrap Modal instances
     let confirmModal, addProductModal, addPurchaseModal, paymentModal, addNoteModal, scannerModal, cameraModal, lostStockModal, repairJobModal, expenseModal;
@@ -1422,10 +1106,8 @@
         
         loadView('dashboard');
         loadProductsTable();
-        // Sales and payments are no longer preloaded here - the Sales / Payments
-        // tabs fetch their own history the first time they are opened.
-        refreshPendingBadge();
-        flushOfflineQueue();
+        loadSalesTable(1);
+        loadPaymentsTable(1);
     }
 
     function logout() {
@@ -1438,63 +1120,42 @@
         showToast('Logged out successfully');
     }
 
-    // Only these blocks are needed to make the app usable. Everything else
-    // (sales, payments, purchases, repairs, expenses, notes) is fetched when
-    // the operator actually opens that tab - see loadView().
-    const CORE_SCOPES = ['products', 'categories', 'dashboard', 'invoice'];
-
-    /** Applies whichever blocks a data payload happens to contain. */
-    function paintFromData(data) {
-        if (!data) return;
-        if (data.products) { allProducts = data.products; coreDataReady = true; }
-        if (data.categories) allCategories = data.categories;
-        if (data.notes) allNotes = data.notes;
-        if (data.salesHistory) allSalesHistory = data.salesHistory;
-        if (data.paymentsHistory) allPaymentsHistory = data.paymentsHistory;
-        if (data.purchaseHistory) allPurchaseHistory = data.purchaseHistory;
-        if (data.lostStockHistory) allLostStockHistory = data.lostStockHistory;
-        if (data.repairJobs) allRepairJobs = data.repairJobs;
-        if (data.expenses) allExpenses = data.expenses;
-        if (data.invoiceNumber) currentInvoiceNumber = data.invoiceNumber;
-        updateProductDropdowns();
-        updateCategoryDatalist();
-    }
-
     function initializeApp() {
-        // Stale-while-revalidate: paint last session's data straight away so the
-        // shop can keep working, then swap in fresh data when the server replies.
-        const cached = readBootCache();
-        let painted = false;
-        if (cached) {
-            paintFromData(cached);
-            painted = true;
-            updateSyncStatus('syncing');
-        } else if (currentUserRole !== null) {
-            showLoading('Loading shop data...');
-        }
-
-        apiCall('getInitialData', { scopes: CORE_SCOPES }, { timeout: 45000 })
+        if (currentUserRole !== null) showLoading(); 
+        apiCall('getInitialData')
             .then(data => {
                 initializeUI(data);
-                if (currentUserRole !== null || !painted) hideLoading();
+                if (currentUserRole !== null) hideLoading();
                 updateSyncStatus('success', new Date().toLocaleTimeString());
             })
-            .catch(err => {
-                showToast('Error loading initial data: ' + err.message, 'error');
-                if (currentUserRole !== null || !painted) hideLoading();
+            .catch(err => {   
+                showToast('Error loading initial data: ' + err.message, 'error');   
+                if (currentUserRole !== null) hideLoading();   
                 updateSyncStatus('error');
             });
     }
 
     function initializeUI(data) {
-        paintFromData(data);
-        saveBootCache(data); // makes the next launch paint instantly
+        allProducts = data.products || [];
+        allCategories = data.categories || [];
+        allNotes = data.notes || [];
+        allSalesHistory = data.salesHistory || [];
+        allPaymentsHistory = data.paymentsHistory || [];
+        allPurchaseHistory = data.purchaseHistory || [];
+        allLostStockHistory = data.lostStockHistory || [];
+        allRepairJobs = data.repairJobs || [];
+        allExpenses = data.expenses || [];
+        currentInvoiceNumber = data.invoiceNumber || 'INV-1001';
+        
         if (currentUserRole) {
             const activeViewElement = document.querySelector('.view.active');
             if (!activeViewElement || activeViewElement.id === 'dashboard-view') {
                 loadView('dashboard', data.dashboardData);
             }
         }
+        
+        updateProductDropdowns();
+        updateCategoryDatalist();
     }
 
     // --- UI AND NAVIGATION ---
@@ -1628,63 +1289,20 @@
             case 'dashboard': if(data) loadDashboardData(data); else apiCall('getDashboardData').then(loadDashboardData); break;
             case 'pos': loadPosView(); break;
             case 'products': loadProductsTable(); break;
-            case 'purchases': loadPurchasesView(); break;
-            case 'repairs': loadRepairsView(); break;
-            case 'expenses': loadExpensesView(); break;
-            case 'sales': loadSalesView(); break;
-            case 'payments': loadPaymentsView(); break;
-            case 'reports': loadReportsView(); break;
-            case 'notes': loadNotesView(); break;
+            case 'purchases': 
+                loadPurchaseHistoryTable(1); 
+                loadLostStockTable(1);
+                break;
+            case 'repairs': loadRepairJobs(); break;
+            case 'expenses': loadExpenses(); break;
+            case 'sales': loadSalesTable(1); break;
+            case 'payments': loadPaymentsTable(1); break;
+            case 'reports': generateReport(); break;
+            case 'notes': loadNotes(); break;
             case 'logins': loadLoginsView(); break;
         }
         
         togglePosScrollTop();
-    }
-
-    // --- LAZY VIEWS ---
-    // Each of these renders immediately if its data is already cached (within
-    // 60s), otherwise it shows a skeleton and fills in once the sheet arrives.
-    // Previously every one of these sheets was downloaded on every page load.
-    function loadSalesView() {
-        loadHistory('sales', function (d) { allSalesHistory = d; loadSalesTable(1); },
-                    { skeleton: 'sales-table', cols: 10 });
-    }
-    function loadPaymentsView() {
-        loadHistory('payments', function (d) { allPaymentsHistory = d; loadPaymentsTable(1); },
-                    { skeleton: 'payments-table', cols: 9 });
-    }
-    function loadPurchasesView() {
-        loadHistory('purchases', function (d) { allPurchaseHistory = d; loadPurchaseHistoryTable(1); },
-                    { skeleton: 'purchase-history-table', cols: 6 });
-        loadHistory('lostStock', function (d) { allLostStockHistory = d; loadLostStockTable(1); },
-                    { skeleton: 'lost-stock-table', cols: 4 });
-    }
-    function loadRepairsView() {
-        loadHistory('repairs', function (d) { allRepairJobs = d; loadRepairJobs(); },
-                    { listPlaceholder: { id: 'repair-jobs-list', text: 'Loading repair jobs...' } });
-    }
-    function loadExpensesView() {
-        loadHistory('expenses', function (d) { allExpenses = d; loadExpenses(); },
-                    { listPlaceholder: { id: 'expenses-list', text: 'Loading expenses...' } });
-    }
-    function loadNotesView() {
-        loadHistory('notes', function (d) { allNotes = d; loadNotes(); },
-                    { listPlaceholder: { id: 'notes-container', text: 'Loading notes...' } });
-    }
-    async function loadReportsView() {
-        showLoading('Building report...');
-        try {
-            await Promise.all([
-                loadHistory('sales', function (d) { allSalesHistory = d; }),
-                loadHistory('payments', function (d) { allPaymentsHistory = d; }),
-                loadHistory('purchases', function (d) { allPurchaseHistory = d; }),
-                loadHistory('expenses', function (d) { allExpenses = d; }),
-                loadHistory('repairs', function (d) { allRepairJobs = d; })
-            ]);
-            generateReport();
-        } finally {
-            hideLoading();
-        }
     }
 
     // --- VIEW-SPECIFIC LOADERS ---
@@ -1745,21 +1363,8 @@
                </tr>`).join('');
     }
 
-    let cartRestored = false;
     function loadPosView() {
         document.getElementById('invoice-number').textContent = currentInvoiceNumber;
-
-        // Restore an unfinished sale from a previous session, but only once the
-        // catalogue is available (cart lines are re-resolved against live prices).
-        if (!cartRestored && allProducts.length) {
-            cartRestored = true;
-            const restored = restoreCart();
-            if (restored > 0) {
-                updateCartDisplay();
-                showToast('Restored ' + restored + ' unsaved item' + (restored === 1 ? '' : 's') + ' in your cart.');
-            }
-        }
-
         updatePosCategories();
         filterPosProducts();
     }
@@ -1787,9 +1392,6 @@
 
     function updateProductGrid(products) {
         const grid = document.getElementById('product-grid');
-        // Before the first server response "no products" is misleading - show
-        // placeholders so the grid doesn't flash empty on every load.
-        if (!products.length && !coreDataReady) { showGridSkeleton('product-grid', 8); return; }
         grid.innerHTML = products.length === 0 ? '<p class="col-12 text-center py-4">No products found</p>' : products.map(p => {
             let stockBadge = '';
             let cardClass = 'card pos-product-card h-100';
@@ -2377,28 +1979,10 @@
             discountAmount: discountAmount
         };
 
-        showLoading('Saving sale...');
+        showLoading();
         
-        // allowQueue: if the connection drops mid-sale the write is stored on the
-        // device and replayed automatically, instead of losing the transaction.
-        apiCall('processSale', saleData, { allowQueue: true })
+        apiCall('processSale', saleData)
             .then(response => {
-                invalidateHistoryCache();
-
-                if (response && response.__queued) {
-                    cart = [];
-                    updateCartDisplay();
-                    clearSavedCart();
-                    paymentModal.hide();
-                    hideLoading();
-                    showToast('Saved offline - will sync automatically.');
-                    if (shouldPrint) {
-                        document.getElementById('print-receipt-container').innerHTML = generateReceiptHTML(saleData, received, received - total);
-                        setTimeout(() => { window.print(); }, 500);
-                    }
-                    return;
-                }
-
                 allProducts = response.products;
                 currentInvoiceNumber = response.invoiceNumber;
                 
@@ -2581,7 +2165,6 @@
     function updateCartDisplay() {
         const cartContainer = document.getElementById('cart-items');
         cartContainer.innerHTML = !cart.length ? '<div class="text-center text-muted p-4"><ion-icon name="cart-outline" style="font-size:3rem;"></ion-icon><p>Cart is empty</p></div>' : cart.map((item, index) => `<div class="cart-item d-flex justify-content-between align-items-center border-bottom py-2"><img src="${item.imageUrl || 'https://placehold.co/50x50/EEE/333?text=N/A'}" class="product-img-thumb me-2" onerror="this.onerror=null;this.src='https://placehold.co/50x50/EEE/333?text=N/A';"><div class="flex-grow-1 overflow-hidden"><h6 class="mb-0 small text-truncate" title="${item.name}">${item.name} ${item.isFoc ? '<span class="foc-badge">FOC</span>' : ''}</h6><small class="${item.isFoc ? 'text-danger' : 'text-primary'} fw-bold">${item.isFoc ? 'Free / customer pays 0' : formatNumber(item.sellPrice)}</small></div><div class="d-flex align-items-center"><button class="btn btn-sm ${item.isFoc ? 'btn-warning' : 'btn-outline-warning'} px-2 me-1" onclick="toggleCartItemFoc(${index})" title="Toggle FOC">FOC</button><button class="btn btn-sm btn-outline-secondary px-2" onclick="updateCartItemQty(${index},${item.qty - 1})">-</button><input type="number" class="form-control form-control-sm mx-1 text-center p-0" style="width:40px;" value="${item.qty}" onchange="updateCartItemQty(${index},this.value)"><button class="btn btn-sm btn-outline-secondary px-2" onclick="updateCartItemQty(${index},${item.qty + 1})">+</button><button class="btn btn-sm btn-outline-danger ms-2 px-2" onclick="removeCartItem(${index})"><ion-icon name="trash-outline" class="m-0"></ion-icon></button></div></div>`).join('');
-        saveCart();
         updateCartTotals();
     }
     function updateCartTotals(discountType) {
@@ -2617,7 +2200,6 @@
         if(cart.length === 0) return;
         showConfirmModal('Are you sure you want to clear the cart?', () => {
             cart = [];
-            clearSavedCart();
             document.getElementById('discount').value = '';
             document.getElementById('discount-amount').value = '';
             updateCartDisplay();
@@ -2822,35 +2404,15 @@
         container.innerHTML = paginationHtml;
     }
     
-    // Reference counted: several actions used to call showLoading() while another
-    // request was already loading, and the first hideLoading() wiped the overlay
-    // early, leaving the screen looking frozen. A watchdog guarantees the overlay
-    // can never get stuck permanently, even if a pair is left unbalanced.
-    let loadingDepth = 0;
-    let loadingWatchdog = null;
-
-    function showLoading(message) {
-        loadingDepth++;
-        let spinner = document.getElementById('loading-spinner');
-        if (!spinner) {
-            spinner = document.createElement('div');
-            spinner.id = 'loading-spinner';
-            spinner.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background-color:rgba(248,249,250,0.72);z-index:9999;display:flex;align-items:center;justify-content:center;';
-            document.body.appendChild(spinner);
-        }
-        spinner.innerHTML = '<div class="loading-box">' +
-            '<div class="spinner-border text-primary" role="status" style="width:2.6rem;height:2.6rem;"><span class="visually-hidden">Loading...</span></div>' +
-            (message ? '<div class="loading-label">' + escapeHtml(message) + '</div>' : '') +
-            '</div>';
-
-        clearTimeout(loadingWatchdog);
-        loadingWatchdog = setTimeout(function () { loadingDepth = 0; hideLoading(); }, 30000);
+    function showLoading() { 
+        const spinner = document.createElement('div');
+        spinner.id = 'loading-spinner';
+        spinner.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background-color:rgba(255,255,255,0.7);z-index:9999;display:flex;align-items:center;justify-content:center;';
+        spinner.innerHTML = '<div class="spinner-border text-primary" role="status" style="width:3rem;height:3rem;"><span class="visually-hidden">Loading...</span></div>';
+        document.body.appendChild(spinner);
     }
-
-    function hideLoading() {
-        loadingDepth = Math.max(0, loadingDepth - 1);
-        if (loadingDepth > 0) return;
-        clearTimeout(loadingWatchdog);
+    
+    function hideLoading() { 
         const spinner = document.getElementById('loading-spinner');
         if (spinner) spinner.remove();
     }
@@ -2932,17 +2494,21 @@
         isSyncing = true;
         updateSyncStatus('syncing');
         
-        // Only re-pull the small core blocks; each history tab refetches its own
-        // data when reopened, so a background sync stays cheap.
-        apiCall('getInitialData', { scopes: CORE_SCOPES }, { timeout: 45000 })
+        apiCall('getInitialData')
             .then(data => {
-                paintFromData(data);
-                saveBootCache(data);
-                invalidateHistoryCache();
-
+                allProducts = data.products || [];
+                allCategories = data.categories || [];
+                allNotes = data.notes || [];
+                allSalesHistory = data.salesHistory || [];
+                allPaymentsHistory = data.paymentsHistory || [];
+                allPurchaseHistory = data.purchaseHistory || [];
+                allLostStockHistory = data.lostStockHistory || [];
+        allRepairJobs = data.repairJobs || [];
+        allExpenses = data.expenses || [];
+                
                 updateSyncStatus('success', new Date().toLocaleTimeString());
                 isSyncing = false;
-
+                
                 refreshCurrentView();
             })
             .catch(err => {   
@@ -2963,13 +2529,14 @@
                 break;
             case 'pos': loadPosView(); break;
             case 'products': loadProductsTable(); break;
-            case 'purchases': loadPurchasesView(); break;
-            case 'repairs': loadRepairsView(); break;
-            case 'expenses': loadExpensesView(); break;
-            case 'sales': loadSalesView(); break;
-            case 'payments': loadPaymentsView(); break;
-            case 'reports': loadReportsView(); break;
-            case 'notes': loadNotesView(); break;
+            case 'purchases': 
+                loadPurchaseHistoryTable(1); 
+                loadLostStockTable(1);
+                break;
+            case 'sales': loadSalesTable(1); break;
+            case 'payments': loadPaymentsTable(1); break;
+            case 'reports': generateReport(); break;
+            case 'notes': loadNotes(); break;
             case 'logins': loadLoginsView(); break;
         }
     }
